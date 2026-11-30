@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ivisauto · ROI 复核</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --darkroom: #0b0d10; --base: #111317; --surface: #16191f; --raised: #1e222b;
+    --line: rgba(255,255,255,.08); --text: #eceff4; --secondary: #9aa4b2; --muted: #768191;
+    --amber: #f59e0b; --amber-hover: #fbbf24; --amber-wash: rgba(245,158,11,.14);
+    --cyan: #38bdf8; --violet: #a78bfa; --success: #6ee7b7; --error: #fda39a;
+    --mono: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+    font: 13px/1.45 "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; overflow: hidden; color: var(--text); background: var(--base); }
+  h1, h2, p, dl, dd { margin: 0; }
+  h1 { font-size: 16px; font-weight: 700; letter-spacing: -.025em; }
+  h2 { font-size: 13px; font-weight: 650; }
+  button, input, select { font: inherit; color: inherit; }
+  button, input:not([type=checkbox], [type=range]), select {
+    border: 1px solid var(--line); border-radius: 5px; background: var(--raised);
+  }
+  button { min-height: 29px; padding: 3px 9px; white-space: nowrap; cursor: pointer; }
+  button, .roi-row { transition: background-color 120ms, color 120ms, border-color 120ms; }
+  button:hover:not(:disabled) { background: #2a2e38; }
+  button:disabled { opacity: .48; cursor: default; }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  input:not([type=checkbox], [type=range]), select { min-height: 28px; width: 100%; min-width: 0; padding: 3px 6px; }
+  input[type=checkbox] { margin: 0; accent-color: var(--amber); }
+  input[type=number] { appearance: textfield; }
+  input::-webkit-inner-spin-button { appearance: none; }
+  [hidden] { display: none !important; }
+  .numeric, #sequence, #sequenceCount, #channelMeta, #zoomLevel, #vmin, #vmax, #imageMeta, dd {
+    font-family: var(--mono); font-variant-numeric: tabular-nums;
+  }
+  .top, .brand, .nav, .views, .actions, .canvas-tools, .range-fields, .section-head, .add, .check {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .top {
+    height: 48px; padding: 0 14px; gap: 14px; background: var(--surface);
+    border-bottom: 1px solid var(--line); position: relative; z-index: 2;
+  }
+  .brand { flex: none; gap: 8px; }
+  .brand-mark {
+    width: 20px; height: 20px; display: grid; place-items: center;
+    background: conic-gradient(from 30deg, var(--amber) 55deg, #92570a 55deg 60deg, var(--amber) 60deg 115deg, #92570a 115deg 120deg);
+    border-radius: 50%;
+  }
+  .brand-mark::after { content: ""; width: 8px; height: 8px; background: var(--surface); transform: rotate(30deg); border-radius: 2px; }
+  .nav { flex: 1; min-width: 0; }
+  #previous, #next { width: 28px; flex: none; padding: 0; }
+  #sequence { max-width: 265px; }
+  #sequenceCount, #channelMeta { color: var(--secondary); white-space: nowrap; flex: none; }
+  #channelMeta { padding: 2px 7px; border-radius: 12px; background: var(--raised); font-size: 11px; }
+  .views { padding: 2px; gap: 1px; background: var(--base); border-radius: 6px; flex: none; }
+  .views button { min-height: 25px; background: transparent; color: var(--secondary); border-color: transparent; }
+  .views button[aria-pressed=true], .canvas-tools button[aria-pressed=true] { color: var(--amber-hover); background: var(--amber-wash); }
+  .actions { flex: none; }
+  .ghost { background: transparent; color: var(--secondary); }
+  #save { font-weight: 650; border-color: rgba(255,255,255,.2); }
+  .primary { background: var(--amber); color: #1c1307; border-color: transparent; font-weight: 750; }
+  .primary:hover:not(:disabled) { background: var(--amber-hover); }
+  .status {
+    max-width: 145px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 11px; padding: 3px 8px; border-radius: 20px; color: var(--secondary); background: var(--base);
+  }
+  .status[data-tone=pending] { color: var(--amber-hover); background: var(--amber-wash); }
+  .status[data-tone=success] { color: var(--success); background: rgba(110,231,183,.10); }
+  .status[data-tone=error] { color: var(--error); background: rgba(253,163,154,.10); }
+  .workspace { height: calc(100vh - 48px); display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+  .optics { display: grid; grid-template-rows: minmax(0, 1fr) 64px; min-width: 0; }
+  .stage { position: relative; isolation: isolate; overflow: hidden; touch-action: none; background: var(--darkroom); }
+  canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .stage[data-cursor=grab] { cursor: grab; }
+  .stage[data-cursor=grabbing] { cursor: grabbing; }
+  .stage[data-cursor=crosshair] { cursor: crosshair; }
+  .canvas-tools, .image-info, #guide { position: absolute; z-index: 1; }
+  .canvas-tools {
+    top: 12px; right: 12px; gap: 2px; padding: 3px;
+    border-radius: 7px; background: rgba(30,34,43,.91);
+  }
+  .canvas-tools button { background: transparent; border-color: transparent; min-height: 26px; padding-inline: 6px; }
+  #zoomLevel { color: var(--secondary); padding: 0 5px; font-size: 11px; }
+  .image-info, #guide { left: 13px; bottom: 11px; max-width: calc(100% - 26px); }
+  .image-info { display: flex; gap: 8px; align-items: baseline; padding: 3px 7px; background: rgba(11,13,16,.87); border-radius: 4px; }
+  #imageTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #imageMeta, .hint, #legendUnit { font-size: 11px; color: var(--secondary); }
+  #imageMeta { white-space: nowrap; }
+  #guide { bottom: 39px; padding: 4px 7px; border-radius: 5px; background: var(--raised); }
+  #guide:has(#cancelPolygon[hidden]) { display: none; }
+  #cancelPolygon { margin-left: 7px; }
+  .scale { display: flex; align-items: center; gap: 12px; padding: 5px 13px; border-top: 1px solid var(--line); }
+  .range-fields { align-items: start; gap: 7px; }
+  .range-fields label, .palette { color: var(--secondary); font-size: 11px; }
+  .range-fields input, .palette select { display: block; color: var(--text); font-size: 12px; }
+  .range-fields input { max-width: 76px; }
+  .scale-ramp { flex: 1; min-width: 68px; }
+  .scale-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  #legendUnit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #scaleMode { color: var(--secondary); font-size: 11px; white-space: nowrap; }
+  #gradient { margin: 3px 0 1px; height: 7px; border-radius: 2px; background: var(--raised); }
+  .sliders { position: relative; height: 13px; --range-start: 0%; --range-end: 100%; }
+  .sliders::before {
+    content: ""; position: absolute; inset: 6px 6px auto; height: 2px; border-radius: 2px;
+    background: linear-gradient(to right, var(--raised) var(--range-start), var(--amber) var(--range-start) var(--range-end), var(--raised) var(--range-end));
+  }
+  .sliders input {
+    appearance: none; position: absolute; inset: 0; width: 100%; height: 13px; margin: 0;
+    background: transparent; pointer-events: none;
+  }
+  .sliders input:focus-visible { z-index: 1; }
+  .sliders input::-webkit-slider-thumb {
+    appearance: none; width: 12px; height: 12px; border-radius: 3px; background: var(--amber);
+    border: 1px solid var(--darkroom); pointer-events: auto; cursor: ew-resize;
+  }
+  .sliders input::-moz-range-thumb {
+    width: 10px; height: 10px; border-radius: 3px; background: var(--amber);
+    border: 1px solid var(--darkroom); pointer-events: auto; cursor: ew-resize;
+  }
+  .palette select { min-width: 107px; }
+  aside { overflow: auto; background: var(--surface); border-left: 1px solid var(--line); scrollbar-width: thin; }
+  aside section { padding: 15px 15px 16px; }
+  aside section + section { border-top: 1px solid var(--line); }
+  .section-head { min-height: 25px; justify-content: space-between; margin-bottom: 8px; }
+  .add { gap: 4px; margin-bottom: 8px; }
+  .add button { flex: 1; padding-inline: 4px; }
+  .roi-row { display: flex; align-items: center; border-radius: 5px; min-width: 0; }
+  .roi-row:hover, .roi-row:focus-within { background: var(--raised); }
+  .roi-row.active { background: var(--amber-wash); }
+  .roi-choice { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 7px; border: 0; }
+  .roi-choice, .roi-choice:hover:not(:disabled), .row-delete, .row-delete:hover:not(:disabled) { background: transparent; }
+  .shape { width: 12px; height: 10px; flex: none; border: 1px solid currentColor; color: var(--cyan); }
+  .shape.ellipse { border-radius: 50%; }
+  .shape.polygon { width: 12px; height: 12px; transform: scale(.8) rotate(45deg); border-radius: 1px; }
+  .shape.bg { color: var(--violet); border-style: dashed; }
+  .active .shape { color: var(--amber); }
+  .roi-name, #measurementLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .roi-mouse { color: var(--secondary); font-size: 11px; }
+  .roi-note { color: var(--violet); background: rgba(167,139,250,.12); border-radius: 8px; padding: 0 5px; font-size: 11px; }
+  .row-delete { opacity: 0; padding-inline: 7px; border-color: transparent; color: var(--secondary); }
+  .roi-row:hover .row-delete, .roi-row:focus-within .row-delete { opacity: 1; }
+  .row-delete:hover:not(:disabled), .delete:hover:not(:disabled), .alert { color: var(--error); }
+  .delete { color: var(--secondary); min-height: 23px; padding-block: 1px; }
+  #properties { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  #properties label { min-width: 0; color: var(--secondary); font-size: 11px; }
+  #properties input:not([type=checkbox]) { display: block; color: var(--text); margin-top: 3px; }
+  .check { grid-column: span 2; min-height: 23px; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 3px 0 10px; }
+  .kpi { min-width: 0; padding: 8px; background: var(--base); border-radius: 5px; }
+  .kpi dt, .kpi .kpi-unit { color: var(--secondary); font-size: 11px; }
+  .kpi-value { color: var(--text); font-size: 22px; font-weight: 650; line-height: 1.25; }
+  .kpi-unit { overflow-wrap: anywhere; min-height: 2.8em; }
+  .metrics { display: grid; grid-template-columns: 1fr auto; gap: 4px 7px; align-items: baseline; font-size: 11px; }
+  .metrics dt { color: var(--secondary); }
+  .metrics dd { text-align: right; }
+  #sceneQc { display: flex; flex-wrap: wrap; gap: 3px 8px; margin-top: 11px; color: var(--secondary); font-size: 11px; }
+  @media (max-width: 1200px) {
+    .top { gap: 8px; padding-inline: 8px; }
+    .status { max-width: 95px; }
+  }
+  @media (max-width: 1000px) {
+    .workspace { grid-template-columns: minmax(0, 1fr) 280px; }
+    .status { position: absolute; top: 52px; right: 12px; max-width: 50vw; }
+    .canvas-tools { top: 31px; }
+    #channelMeta, #scaleMode { display: none; }
+    .scale { gap: 6px; padding-inline: 6px; }
+  }
+  @media (max-width: 720px) {
+    .top { overflow-x: auto; }
+    .nav { flex: 0 0 145px; }
+    .status { position: static; }
+    .workspace { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(170px, 56%) minmax(0,1fr); }
+    aside { border-top: 1px solid var(--line); border-left: 0; }
+    .canvas-tools { top: 8px; }
+    .range-fields input { width: 58px; }
+    .palette select { min-width: 90px; }
+    .scale-ramp { min-width: 30px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span><h1>ivisauto</h1></div>
+  <div class="nav" role="group" aria-label="采集序列">
+    <button id="previous" aria-label="上一序列" title="上一序列（←）" disabled>←</button>
+    <select id="sequence" aria-label="采集序列" disabled></select>
+    <button id="next" aria-label="下一序列" title="下一序列（→）" disabled>→</button>
+    <span id="sequenceCount"></span><span id="channelMeta" hidden></span>
+  </div>
+  <div class="views" role="group" aria-label="图像视图">
+    <button data-view="overlay" aria-pressed="true">叠加</button>
+    <button data-view="white" aria-pressed="false">白光</button>
+    <button data-view="fluorescence" aria-pressed="false">信号</button>
+  </div>
+  <p id="status" class="status" role="status" data-tone="pending">正在加载</p>
+  <div class="actions">
+    <button id="exportLivingImage" class="ghost" title="导出 Living Image 复核副本" disabled>导出 Living Image 副本</button>
+    <button id="save" disabled>保存复核</button>
+    <button id="recompute" class="primary" disabled>重算终版</button>
+  </div>
+</header>
+<main class="workspace">
+  <section class="optics" aria-labelledby="imageTitle">
+    <div class="stage" id="stage">
+      <canvas id="canvas" aria-label="ROI 图像编辑区" width="480" height="480" hidden></canvas>
+      <div class="canvas-tools" role="group" aria-label="画布工具">
+        <span id="zoomLevel" aria-label="缩放倍率">—</span>
+        <button id="fitCanvas" title="适应画布（0）" disabled>适应画布</button>
+        <button id="actualSize" title="原始像素大小" disabled>1:1</button>
+        <button id="toggleLabels" aria-pressed="true" title="切换 ROI 标签（L）" disabled>标签</button>
+        <button id="copyCanvas" title="复制等大 ROI" disabled>复制等大 ROI</button>
+      </div>
+      <div class="image-info"><h2 id="imageTitle">采集图像</h2><p id="imageMeta"></p></div>
+      <p id="guide" class="hint"><span id="guideText"></span><button id="cancelPolygon" hidden>取消绘制</button></p>
+    </div>
+    <div class="scale" role="group" aria-label="同通道共享色标">
+      <div class="range-fields">
+        <label>下限<input id="vmin" type="number" step="any" disabled></label>
+        <label>上限<input id="vmax" type="number" step="any" disabled></label>
+      </div>
+      <div class="scale-ramp">
+        <div class="scale-caption"><span id="legendUnit"></span><span id="scaleMode"></span></div>
+        <div id="gradient" aria-hidden="true"></div>
+        <div class="sliders" id="sliders">
+          <input id="slideMin" type="range" min="0" max="1000" aria-label="拖动色标下限" disabled>
+          <input id="slideMax" type="range" min="0" max="1000" aria-label="拖动色标上限" disabled>
+        </div>
+      </div>
+      <button id="autoScale" disabled>自动量程</button>
+      <label class="palette">伪彩色表<select id="colormap" disabled></select></label>
+    </div>
+  </section>
+  <aside aria-label="ROI 及定量">
+    <section aria-labelledby="roiHeading">
+      <div class="section-head"><h2 id="roiHeading">ROI 管理</h2><span id="roiCount" class="hint"></span></div>
+      <div class="add">
+        <button data-add="ellipse" disabled>+ 椭圆</button>
+        <button data-add="rect" disabled>+ 矩形</button>
+        <button data-add="polygon" disabled>+ 多边形</button>
+        <button id="copySidebar" disabled>复制等大</button>
+      </div>
+      <div id="roiList"></div>
+    </section>
+    <section aria-labelledby="propertiesHeading">
+      <div class="section-head"><h2 id="propertiesHeading">选中 ROI 属性</h2><button id="remove" class="delete" disabled>删除</button></div>
+      <p id="noSelection" class="hint">在画布或列表中选择 ROI。</p>
+      <div id="properties" hidden>
+        <label>标签<input id="label" type="text"></label>
+        <label>鼠号<input id="mouse_id" type="text"></label>
+        <label>分组<input id="group" type="text"></label>
+        <label>脏器<input id="organ" type="text"></label>
+        <label class="check"><input id="is_background" type="checkbox"> 背景 ROI</label>
+      </div>
+    </section>
+    <section aria-labelledby="measurementHeading">
+      <div class="section-head"><h2 id="measurementHeading">实时定量</h2><span id="measurementLabel" class="hint"></span></div>
+      <dl class="kpis">
+        <div class="kpi"><dt id="totalLabel">总辐射效率 · Total RE</dt><dd id="totalValue" class="kpi-value">—</dd><dd id="totalUnit" class="kpi-unit"></dd></div>
+        <div class="kpi"><dt id="avgLabel">平均辐射效率 · Avg RE</dt><dd id="avgValue" class="kpi-value">—</dd><dd id="avgUnit" class="kpi-unit"></dd></div>
+      </dl>
+      <dl id="metrics" class="metrics"></dl>
+      <p id="sceneQc"></p>
+    </section>
+  </aside>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("canvas");
+const ctx = canvas.getContext("2d");
+const stage = $("stage");
+const styles = getComputedStyle(document.documentElement);
+const colors = Object.fromEntries(["amber", "cyan", "violet", "darkroom", "text"].map(name =>
+  [name, styles.getPropertyValue("--" + name).trim()]));
+const names = { ellipse: "椭圆", rect: "矩形", polygon: "多边形" };
+const fields = ["label", "mouse_id", "group", "organ", "is_background"];
+const directions = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+let data, documentROIs, index = 0, selectedID = "", view = "overlay", picture = null;
+let draft = null, drag = null, saved = false, dirty = false, busy = false, editCount = 0;
+let measurements = [], renderRequest = 0, measureRequest = 0, renderTimer, measureTimer;
+let zoom = 1, offsetX = 0, offsetY = 0, fitted = true;
+let imageWidth, imageHeight, imageLeft, imageTop;
+let pan = null, spaceHeld = false, showLabels = true, clipboard = null, rangeDomain;
+
+const sequence = () => data.sequences[index];
+const grid = () => documentROIs.sequences[sequence().seq_id];
+const allROIs = () => grid().rois;
+const selection = () => allROIs().find(roi => roi.id === selectedID);
+const scientific = (value, precision = 2) => value.toExponential(precision).replace(/\.?0+e/, "e").replace("e+", "e");
+const format = value => Number.isFinite(value) ? scientific(value) : "—";
+const fixed = (value, digits = 2) => Number.isFinite(value) ? value.toFixed(digits) : "—";
+const unit = text => text.replaceAll("cm^2", "cm²").replaceAll("uW", "µW");
+const cssPixel = () => 1 / zoom;
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+function note(message, tone = "neutral") {
+  $("status").textContent = message;
+  $("status").title = message;
+  $("status").dataset.tone = tone;
+}
+
+function buttons() {
+  $("save").disabled = !data || busy || !!draft;
+  $("exportLivingImage").disabled = !data || busy || !!draft;
+  $("recompute").disabled = !data || !saved || dirty || busy || !!draft;
+  $("recompute").title = dirty || !saved ? "保存复核后重算" : "生成 reviewed_run";
+  document.querySelectorAll("[data-add]").forEach(button => { button.disabled = !data || !!draft; });
+  for (const id of ["copyCanvas", "copySidebar"]) $(id).disabled = !data || !!draft || !selection();
+}
+
+function changed() {
+  editCount += 1;
+  dirty = true;
+  note("有未保存的修改", "pending");
+  buttons();
+}
+
+async function api(path, body) {
+  const response = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || response.status);
+  return result;
+}
+
+function useSequence(next) {
+  if (next < 0 || next >= data.sequences.length) return;
+  if (drag) drag.roi.geometry_px = drag.original;
+  index = next;
+  draft = drag = pan = null;
+  updateCursor();
+  picture?.close();
+  picture = null;
+  measurements = [];
+  selectedID = allROIs().find(roi => !roi.is_background)?.id || allROIs()[0]?.id || "";
+  const current = sequence();
+  $("sequence").value = index;
+  $("sequenceCount").textContent = (index + 1) + "/" + data.sequences.length;
+  $("previous").disabled = index === 0;
+  $("next").disabled = index === data.sequences.length - 1;
+  imageWidth = grid().image_width;
+  imageHeight = grid().image_height;
+  canvas.hidden = false;
+  $("imageTitle").textContent = current.seq_id;
+  $("imageMeta").textContent = imageWidth + " × " + imageHeight + " px";
+  const wavelengths = current.channel_values.filter(value => value != null).join("/");
+  const channel = [wavelengths && wavelengths + " nm", current.timepoint].filter(Boolean).join(" · ");
+  $("channelMeta").textContent = channel;
+  $("channelMeta").hidden = !channel;
+  $("legendUnit").textContent = current.quantity + " · " + unit(current.unit);
+  $("legendUnit").title = $("legendUnit").textContent;
+  const efficiency = current.quantity === "Radiant Efficiency";
+  $("totalLabel").textContent = efficiency ? "总辐射效率 · Total RE" : "总光通量 · Total Flux";
+  $("avgLabel").textContent = efficiency ? "平均辐射效率 · Avg RE" : "平均辐亮度 · Avg Radiance";
+  $("totalUnit").textContent = unit(current.total_unit);
+  $("avgUnit").textContent = unit(current.unit);
+  syncDisplay();
+  showQC();
+  sidebar();
+  resetViewport();
+  refreshImage();
+  refreshMeasurement();
+}
+
+function showQC() {
+  const current = sequence();
+  $("sceneQc").replaceChildren();
+  const items = [
+    ["全图饱和 " + current.qc.saturated_pixels + " px", current.qc.saturated_pixels > 0]
+  ];
+  if (current.is_repeat) items.push(["重复拍 " + current.repeat_note, true]);
+  if (current.qc.missing_fluorescent_reference) items.push(["缺荧光参考图 · Radiance", true]);
+  if (current.qc.invalid_reference_pixels) items.push(["无效参考 " + current.qc.invalid_reference_pixels + " px", true]);
+  for (const [message, alert] of items) {
+    const label = document.createElement("span");
+    label.textContent = message;
+    label.classList.toggle("alert", alert);
+    $("sceneQc").append(label);
+  }
+}
+
+function syncDisplay(resetDomain = true) {
+  const {display: scale, auto_display: auto} = sequence();
+  let precision = 2;
+  while (precision < 16 && scientific(scale.vmin, precision) === scientific(scale.vmax, precision)) precision++;
+  $("vmin").value = scientific(scale.vmin, precision);
+  $("vmax").value = scientific(scale.vmax, precision);
+  $("vmax").setCustomValidity("");
+  $("colormap").value = scale.colormap;
+  $("gradient").style.background = "linear-gradient(to right," + data.color_tables[scale.colormap].join(",") + ")";
+  if (resetDomain) {
+    const low = Math.min(scale.vmin, auto.vmin), high = Math.max(scale.vmax, auto.vmax);
+    const logarithmic = low > 0;
+    const encode = logarithmic ? Math.log : value => value;
+    const decode = logarithmic ? Math.exp : value => value;
+    const padding = logarithmic ? Math.max((encode(high) - encode(low)) / 4, Math.log(2)) : (high - low) / 2;
+    rangeDomain = {start: encode(low) - padding, end: encode(high) + padding, encode, decode};
+    $("scaleMode").textContent = logarithmic ? "对数滑块" : "线性滑块";
+  }
+  const {start, end, encode} = rangeDomain;
+  for (const [key, id, property] of [["vmin", "slideMin", "--range-start"], ["vmax", "slideMax", "--range-end"]]) {
+    const position = 1000 * (encode(scale[key]) - start) / (end - start);
+    $(id).value = position;
+    $(id).setAttribute("aria-valuetext", $(key).value);
+    $("sliders").style.setProperty(property, $(id).valueAsNumber / 10 + "%");
+  }
+}
+
+async function refreshImage() {
+  clearTimeout(renderTimer);
+  const request = ++renderRequest, current = sequence();
+  const query = new URLSearchParams({view, ...current.display});
+  try {
+    const response = await fetch("/api/render/" + encodeURIComponent(current.seq_id) + "?" + query);
+    if (!response.ok) throw new Error((await response.json()).error);
+    const next = await createImageBitmap(await response.blob());
+    if (request === renderRequest) {
+      picture?.close();
+      picture = next;
+      paint();
+    } else {
+      next.close();
+    }
+  } catch (error) {
+    if (request === renderRequest) note("图像加载失败 · " + error.message, "error");
+  }
+}
+
+async function refreshMeasurement() {
+  clearTimeout(measureTimer);
+  const request = ++measureRequest;
+  try {
+    const result = await api("/api/quantify", {seq_id: sequence().seq_id, rois: allROIs()});
+    if (request === measureRequest) {
+      measurements = result.measurements;
+      showMeasurement();
+    }
+  } catch (error) {
+    if (request === measureRequest) note("试算失败 · " + error.message, "error");
+  }
+}
+
+function showMeasurement() {
+  const roi = selection(), row = measurements.find(item => item.roi_id === selectedID);
+  $("measurementLabel").textContent = roi?.label || "";
+  $("totalValue").textContent = format(row?.total_re);
+  $("avgValue").textContent = format(row?.avg_re);
+  $("metrics").replaceChildren();
+  const items = [
+    ["面积", row && Number.isFinite(row.area_cm2) ? fixed(row.area_cm2, 2) + " cm²" : "—"], ["像素数", row?.pixel_count ?? "—"],
+    ["标准差", format(row?.std_re)], ["最小值", format(row?.min_re)], ["最大值", format(row?.max_re)],
+    ["背景均值", format(row?.bg_avg_re)],
+    ["扣背景总信号", format(row?.bg_subtracted_total_re)], ["信背比（SBR）", fixed(row?.sbr, 2)],
+    ["饱和像素", row?.saturated_pixels ?? "—"],
+    ["全图孤点替换", sequence().qc.cosmic_replaced_pixels + " px"]
+  ];
+  if (row?.background_overlap_pixels) items.push(["与背景重叠", row.background_overlap_pixels + " px"]);
+  for (const [label, value] of items) {
+    const term = document.createElement("dt"), description = document.createElement("dd");
+    term.textContent = label;
+    description.textContent = value;
+    if ((label === "饱和像素" && value > 0) || label === "与背景重叠") description.classList.add("alert");
+    $("metrics").append(term, description);
+  }
+}
+
+function sidebar(updateFields = true) {
+  const roi = selection();
+  $("roiCount").textContent = allROIs().length + " 个";
+  $("roiList").replaceChildren();
+  for (const [position, item] of allROIs().entries()) {
+    const row = document.createElement("div");
+    row.className = "roi-row" + (item.id === selectedID ? " active" : "");
+    const button = document.createElement("button");
+    button.className = "roi-choice";
+    button.setAttribute("aria-pressed", item.id === selectedID);
+    const swatch = document.createElement("span");
+    swatch.className = "shape " + item.shape + (item.is_background ? " bg" : "");
+    swatch.title = names[item.shape];
+    const label = document.createElement("span");
+    label.className = "roi-name";
+    label.textContent = item.label || item.id;
+    button.append(swatch, label);
+    if (item.mouse_id) {
+      const mouse = document.createElement("span");
+      mouse.className = "roi-mouse numeric";
+      mouse.textContent = item.mouse_id;
+      button.append(mouse);
+    }
+    if (item.is_background) {
+      const badge = document.createElement("span");
+      badge.className = "roi-note";
+      badge.textContent = "背景";
+      button.append(badge);
+    }
+    button.addEventListener("click", event => {
+      selectedID = item.id;
+      const keyboard = event.detail === 0;
+      sidebar();
+      if (keyboard) $("roiList").children[position].firstElementChild.focus();
+      paint();
+    });
+    const remove = document.createElement("button");
+    remove.className = "row-delete";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "删除 " + label.textContent);
+    remove.disabled = !!draft;
+    remove.addEventListener("click", () => removeROI(item.id));
+    row.append(button, remove);
+    $("roiList").append(row);
+  }
+  $("properties").hidden = !roi;
+  $("noSelection").hidden = !!roi;
+  $("remove").disabled = !roi || !!draft;
+  if (roi && updateFields) {
+    for (const key of fields) {
+      if (key === "is_background") $(key).checked = roi[key];
+      else $(key).value = roi[key];
+    }
+  }
+  $("guideText").textContent = draft ? "逐点绘制，点击起点或按 Enter 闭合，Esc 取消。" : "";
+  $("cancelPolygon").hidden = !draft;
+  showMeasurement();
+  buttons();
+}
+
+function path(roi) {
+  const g = roi.geometry_px;
+  ctx.beginPath();
+  if (roi.shape === "ellipse") ctx.ellipse(g.cx, g.cy, g.rx, g.ry, g.angle_deg * Math.PI / 180, 0, 2 * Math.PI);
+  if (roi.shape === "rect") {
+    ctx.save();
+    ctx.translate(g.x + g.width / 2, g.y + g.height / 2);
+    ctx.rotate((g.angle_deg || 0) * Math.PI / 180);
+    ctx.rect(-g.width / 2, -g.height / 2, g.width, g.height);
+    ctx.restore();
+  }
+  if (roi.shape === "polygon") {
+    g.vertices.forEach(([x, y], at) => at === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+    ctx.closePath();
+  }
+}
+
+function rotate(x, y, radians) {
+  return [x * Math.cos(radians) - y * Math.sin(radians), x * Math.sin(radians) + y * Math.cos(radians)];
+}
+
+function handles(roi, px) {
+  const g = roi.geometry_px;
+  if (roi.shape === "polygon") return g.vertices.map(([x, y], vertex) => ({x, y, vertex}));
+  const ellipse = roi.shape === "ellipse";
+  const cx = ellipse ? g.cx : g.x + g.width / 2, cy = ellipse ? g.cy : g.y + g.height / 2;
+  const rx = ellipse ? g.rx : g.width / 2, ry = ellipse ? g.ry : g.height / 2;
+  const angle = (g.angle_deg || 0) * Math.PI / 180;
+  const result = directions.map(([sx, sy]) => {
+    const [x, y] = rotate(sx * rx, sy * ry, angle);
+    return {x: cx + x, y: cy + y, sx, sy};
+  });
+  const [x, y] = rotate(0, -ry - 22 * px, angle);
+  result.push({x: cx + x, y: cy + y, rotation: true});
+  return result;
+}
+
+function positionCanvas() {
+  imageLeft = (stage.clientWidth - imageWidth * zoom) / 2 + offsetX;
+  imageTop = (stage.clientHeight - imageHeight * zoom) / 2 + offsetY;
+  $("zoomLevel").textContent = (zoom * 100).toFixed(0) + "%";
+  $("fitCanvas").setAttribute("aria-pressed", fitted);
+  $("actualSize").setAttribute("aria-pressed", !fitted && zoom === 1);
+  paint();
+}
+
+function resetViewport(fit = true) {
+  if (!data) return;
+  fitted = fit;
+  const topInset = document.querySelector(".canvas-tools").offsetTop + 29;
+  zoom = fit ? clamp(Math.min((stage.clientWidth - 28) / imageWidth,
+    (stage.clientHeight - 2 * topInset) / imageHeight), .01, 6) : 1;
+  offsetX = offsetY = 0;
+  positionCanvas();
+}
+
+function updateCursor(cursor = "") {
+  stage.dataset.cursor = pan ? "grabbing" : spaceHeld ? "grab" : cursor;
+}
+
+stage.addEventListener("wheel", event => {
+  if (!data || !event.deltaY || drag || pan || event.target.closest(".canvas-tools")) return;
+  event.preventDefault();
+  const rect = stage.getBoundingClientRect();
+  const x = event.clientX - rect.left - stage.clientWidth / 2;
+  const y = event.clientY - rect.top - stage.clientHeight / 2;
+  const next = clamp(zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15), .5, 6);
+  offsetX = x - (x - offsetX) * next / zoom;
+  offsetY = y - (y - offsetY) * next / zoom;
+  fitted = false;
+  zoom = next;
+  positionCanvas();
+}, {passive: false});
+
+function paint() {
+  if (!data || !Number.isFinite(imageLeft)) return;
+  const dpi = window.devicePixelRatio || 1;
+  const width = Math.round(stage.clientWidth * dpi), height = Math.round(stage.clientHeight * dpi);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.setTransform(zoom * dpi, 0, 0, zoom * dpi, imageLeft * dpi, imageTop * dpi);
+  ctx.imageSmoothingEnabled = false;
+  if (picture) ctx.drawImage(picture, 0, 0);
+  const px = cssPixel();
+  const roi = selection();
+  for (const item of [...allROIs().filter(item => item !== roi), ...(roi ? [roi] : [])]) {
+    const g = item.geometry_px;
+    path(item);
+    const color = item === roi ? colors.amber : item.is_background ? colors.violet : colors.cyan;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = (item === roi ? 2 : 1.3) * px;
+    ctx.setLineDash(item.is_background ? [5 * px, 3 * px] : []);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (!showLabels || !item.label) continue;
+    let anchor;
+    if (item.shape === "ellipse") anchor = [g.cx - g.rx, g.cy - g.ry];
+    else if (item.shape === "rect") anchor = [g.x, g.y];
+    else anchor = g.vertices.reduce((top, point) => point[1] < top[1] ? point : top);
+    ctx.font = "600 " + 11 * px + "px " + styles.fontFamily;
+    const width = Math.min(imageWidth, ctx.measureText(item.label).width + 8 * px);
+    const x = Math.max(0, Math.min(anchor[0], imageWidth - width));
+    const y = Math.max(13 * px, anchor[1] - 3 * px);
+    ctx.fillStyle = colors.darkroom + "e8";
+    ctx.fillRect(x, y - 13 * px, width, 15 * px);
+    ctx.fillStyle = color;
+    ctx.fillText(item.label, x + 4 * px, y - 2 * px, Math.max(1, width - 8 * px));
+  }
+  if (roi && !draft) {
+    const points = handles(roi, px);
+    ctx.lineWidth = 1 * px;
+    ctx.strokeStyle = colors.darkroom;
+    ctx.fillStyle = colors.text;
+    if (roi.shape !== "polygon") {
+      const top = points[1], handle = points.at(-1);
+      ctx.beginPath();
+      ctx.moveTo(top.x, top.y);
+      ctx.lineTo(handle.x, handle.y);
+      ctx.strokeStyle = colors.text;
+      ctx.stroke();
+      ctx.strokeStyle = colors.darkroom;
+    }
+    for (const point of points) {
+      ctx.beginPath();
+      if (point.rotation) ctx.arc(point.x, point.y, 4.6 * px, 0, 2 * Math.PI);
+      else ctx.rect(point.x - 3.5 * px, point.y - 3.5 * px, 7 * px, 7 * px);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  if (draft?.length) {
+    ctx.beginPath();
+    draft.forEach(([x, y], at) => at === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+    ctx.strokeStyle = colors.amber;
+    ctx.lineWidth = 1.5 * px;
+    ctx.stroke();
+    ctx.fillStyle = colors.amber;
+    draft.forEach(([x, y], at) => {
+      ctx.beginPath();
+      ctx.arc(x, y, (at ? 3 : 5) * px, 0, 2 * Math.PI);
+      ctx.fill();
+    });
+  }
+  ctx.restore();
+}
+
+function eventPoint(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return [(event.clientX - bounds.left - imageLeft) / zoom,
+          (event.clientY - bounds.top - imageTop) / zoom];
+}
+
+function addROI(shape, geometry) {
+  const current = sequence();
+  const roi = {
+    id: crypto.randomUUID(), shape, geometry_px: geometry, label: names[shape] + " " + (allROIs().length + 1),
+    mouse_id: "", group: current.organ ? "" : current.group, organ: current.organ,
+    timepoint: current.timepoint, source: "manual", is_background: false
+  };
+  allROIs().push(roi);
+  selectedID = roi.id;
+  changed();
+  sidebar();
+  paint();
+  refreshMeasurement();
+}
+
+function copyROI() {
+  const roi = selection();
+  if (draft || !roi) return false;
+  clipboard = {
+    shape: roi.shape, geometry: structuredClone(roi.geometry_px), cmPerPx: grid().cm_per_px,
+    width: imageWidth, height: imageHeight, count: 0
+  };
+  return true;
+}
+
+function pasteROI() {
+  if (!clipboard || draft) return;
+  const {shape, geometry: source, cmPerPx, width, height} = clipboard;
+  const ratio = cmPerPx / grid().cm_per_px;
+  const offset = ++clipboard.count * 12 * cssPixel();
+  const x = value => (value - width / 2) * ratio + imageWidth / 2;
+  const y = value => (value - height / 2) * ratio + imageHeight / 2;
+  let geometry, centerX, centerY;
+  if (shape === "ellipse") {
+    geometry = {...source, cx: x(source.cx), cy: y(source.cy), rx: source.rx * ratio, ry: source.ry * ratio};
+    ({cx: centerX, cy: centerY} = geometry);
+  } else if (shape === "rect") {
+    geometry = {...source, x: x(source.x), y: y(source.y), width: source.width * ratio, height: source.height * ratio};
+    centerX = geometry.x + geometry.width / 2;
+    centerY = geometry.y + geometry.height / 2;
+  } else {
+    geometry = {vertices: source.vertices.map(([vx, vy]) => [x(vx), y(vy)])};
+    centerX = geometry.vertices.reduce((sum, point) => sum + point[0], 0) / geometry.vertices.length;
+    centerY = geometry.vertices.reduce((sum, point) => sum + point[1], 0) / geometry.vertices.length;
+  }
+  const target = (value, size) => clamp(value + (value < size / 2 ? offset : -offset), size / 10, size * .9);
+  addROI(shape, moveGeometry({shape}, geometry, target(centerX, imageWidth) - centerX, target(centerY, imageHeight) - centerY));
+}
+
+function duplicateROI() {
+  if (copyROI()) pasteROI();
+}
+
+function completePolygon() {
+  if (!draft || draft.length < 3) return;
+  const area = draft.reduce((sum, [x, y], at) => {
+    const [nx, ny] = draft[(at + 1) % draft.length];
+    return sum + x * ny - nx * y;
+  }, 0);
+  if (Math.abs(area) < 1e-8) { note("多边形需要围成有效面积", "error"); return; }
+  const vertices = draft;
+  draft = null;
+  addROI("polygon", {vertices});
+}
+
+function cancelPolygon() {
+  draft = null;
+  sidebar();
+  paint();
+}
+
+function removeROI(id = selectedID) {
+  const at = allROIs().findIndex(roi => roi.id === id);
+  if (at < 0 || draft) return;
+  allROIs().splice(at, 1);
+  if (id === selectedID) selectedID = allROIs()[Math.min(at, allROIs().length - 1)]?.id || "";
+  changed();
+  sidebar();
+  paint();
+  refreshMeasurement();
+}
+
+stage.addEventListener("pointerdown", event => {
+  if (!data || drag || pan || event.target.closest("button")) return;
+  if (event.button === 1 || (event.button === 0 && spaceHeld)) {
+    event.preventDefault();
+    pan = {x: event.clientX - offsetX, y: event.clientY - offsetY, pointer: event.pointerId};
+    stage.setPointerCapture(event.pointerId);
+    updateCursor();
+    return;
+  }
+  if (event.button !== 0 || event.target !== canvas) return;
+  if (document.activeElement !== document.body) document.activeElement.blur();
+  const [x, y] = eventPoint(event), px = cssPixel();
+  if (draft) {
+    if (x < 0 || x > imageWidth || y < 0 || y > imageHeight) return;
+    if (draft.length >= 3 && Math.hypot(x - draft[0][0], y - draft[0][1]) < 10 * px) completePolygon();
+    else {
+      draft.push([x, y]);
+      paint();
+    }
+    return;
+  }
+  let roi = selection(), handle = roi && handles(roi, px).find(point => Math.hypot(x - point.x, y - point.y) < 9 * px);
+  if (!handle) {
+    const candidates = roi ? [roi, ...allROIs().filter(item => item !== roi).reverse()] : [...allROIs()].reverse();
+    roi = candidates.find(item => {
+      path(item);
+      return ctx.isPointInPath(x, y, "evenodd");
+    });
+  }
+  selectedID = roi?.id || "";
+  sidebar();
+  paint();
+  if (!roi) return;
+  drag = {roi, handle, startX: x, startY: y, original: structuredClone(roi.geometry_px), moved: false, pointer: event.pointerId};
+  stage.setPointerCapture(event.pointerId);
+  updateCursor(handle?.rotation ? "crosshair" : "grabbing");
+});
+
+function moveGeometry(roi, original, dx, dy) {
+  if (roi.shape === "ellipse") return {...original, cx: original.cx + dx, cy: original.cy + dy};
+  if (roi.shape === "rect") return {...original, x: original.x + dx, y: original.y + dy};
+  return {vertices: original.vertices.map(([x, y]) => [x + dx, y + dy])};
+}
+
+function resize(roi, g, handle, dx, dy) {
+  const ellipse = roi.shape === "ellipse", angle = (g.angle_deg || 0) * Math.PI / 180;
+  const [mx, my] = rotate(dx, dy, -angle);
+  const width = ellipse ? g.rx * 2 : g.width, height = ellipse ? g.ry * 2 : g.height;
+  const left = handle.sx < 0 ? Math.min(mx, width - 1) : 0;
+  const right = handle.sx > 0 ? Math.max(width + mx, 1) : width;
+  const top = handle.sy < 0 ? Math.min(my, height - 1) : 0;
+  const bottom = handle.sy > 0 ? Math.max(height + my, 1) : height;
+  const [shiftX, shiftY] = rotate((left + right - width) / 2, (top + bottom - height) / 2, angle);
+  if (!ellipse) return {...g, x: g.x + (width - right + left) / 2 + shiftX,
+    y: g.y + (height - bottom + top) / 2 + shiftY, width: right - left, height: bottom - top};
+  return {...g, cx: g.cx + shiftX, cy: g.cy + shiftY, rx: (right - left) / 2, ry: (bottom - top) / 2};
+}
+
+stage.addEventListener("pointermove", event => {
+  if (!data) return;
+  if (pan) {
+    if (event.pointerId !== pan.pointer) return;
+    offsetX = event.clientX - pan.x;
+    offsetY = event.clientY - pan.y;
+    fitted = false;
+    positionCanvas();
+    return;
+  }
+  if (draft || (drag && event.pointerId !== drag.pointer)) return;
+  const [x, y] = eventPoint(event);
+  if (!drag) {
+    const roi = selection();
+    const handle = roi && handles(roi, cssPixel()).find(point => Math.hypot(x - point.x, y - point.y) < 8 * cssPixel());
+    updateCursor(handle ? (handle.rotation ? "crosshair" : "grab") : "");
+    return;
+  }
+  const {roi, handle, original: g, startX, startY} = drag;
+  const dx = x - startX, dy = y - startY;
+  if (!drag.moved && Math.hypot(dx, dy) < 0.5 * cssPixel()) return;
+  drag.moved = true;
+  if (!handle) roi.geometry_px = moveGeometry(roi, g, dx, dy);
+  else if (handle.rotation) {
+    const cx = g.cx ?? g.x + g.width / 2, cy = g.cy ?? g.y + g.height / 2;
+    const delta = Math.atan2(y - cy, x - cx) - Math.atan2(startY - cy, startX - cx);
+    roi.geometry_px = {...g, angle_deg: ((g.angle_deg || 0) + delta * 180 / Math.PI + 540) % 360 - 180};
+  } else if (handle.vertex !== undefined) {
+    roi.geometry_px = {vertices: g.vertices.map(([vx, vy], at) => at === handle.vertex ? [vx + dx, vy + dy] : [vx, vy])};
+  } else {
+    roi.geometry_px = resize(roi, g, handle, dx, dy);
+  }
+  paint();
+});
+
+stage.addEventListener("pointerup", event => {
+  if (pan?.pointer === event.pointerId) {
+    pan = null;
+    updateCursor();
+  }
+  if (drag?.pointer !== event.pointerId) return;
+  if (drag.moved) {
+    if (drag.roi.source !== "manual") drag.roi.source = "reviewed";
+    changed();
+    refreshMeasurement();
+  }
+  drag = null;
+  updateCursor();
+});
+
+stage.addEventListener("pointercancel", event => {
+  if (pan?.pointer === event.pointerId) {
+    pan = null;
+    updateCursor();
+  }
+  if (drag?.pointer !== event.pointerId) return;
+  drag.roi.geometry_px = drag.original;
+  drag = null;
+  updateCursor();
+  paint();
+});
+
+function applyDisplay(scale, resetDomain = true) {
+  const current = sequence();
+  if (Object.keys(scale).every(key => scale[key] === current.display[key])) {
+    syncDisplay(resetDomain);
+    return;
+  }
+  for (const item of data.sequences.filter(item => item.channel === current.channel)) {
+    item.display = scale;
+    documentROIs.sequences[item.seq_id].display = scale;
+  }
+  syncDisplay(resetDomain);
+  changed();
+  ++renderRequest;
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(refreshImage, 140);
+}
+
+function applyNumber(key) {
+  const {display} = sequence();
+  const scale = {...display, [key]: $(key).valueAsNumber};
+  // Keep full precision in the other bound even though its field shows a rounded value.
+  if (!Number.isFinite(scale[key]) || scale.vmin >= scale.vmax) {
+    $("vmax").setCustomValidity("请输入有限数值，且上限须大于下限");
+    $("vmax").reportValidity();
+    return;
+  }
+  applyDisplay(scale);
+}
+
+function slide(key, id, other, direction) {
+  const input = $(id);
+  const limit = $(other).valueAsNumber + direction;
+  const position = direction < 0 ? Math.min(input.valueAsNumber, limit) : Math.max(input.valueAsNumber, limit);
+  const {start, end, decode} = rangeDomain;
+  const value = decode(start + (end - start) * position / 1000);
+  const scale = {...sequence().display, [key]: value};
+  if (Number.isFinite(value) && scale.vmin < scale.vmax) applyDisplay(scale, false);
+  else syncDisplay(false);
+}
+
+for (const key of fields) {
+  $(key).addEventListener("input", () => {
+    const roi = selection();
+    if (!roi) return;
+    roi[key] = key === "is_background" ? $(key).checked : $(key).value;
+    if (key === "is_background") roi.roi_type = "";
+    if (roi.source !== "manual") roi.source = "reviewed";
+    changed();
+    sidebar(false);
+    paint();
+    ++measureRequest;
+    clearTimeout(measureTimer);
+    measureTimer = setTimeout(refreshMeasurement, 180);
+  });
+}
+
+document.querySelectorAll("[data-add]").forEach(button => button.addEventListener("click", () => {
+  const shape = button.dataset.add;
+  if (shape === "polygon") { draft = []; button.blur(); sidebar(); paint(); return; }
+  if (shape === "ellipse") addROI(shape, {cx: imageWidth / 2, cy: imageHeight / 2,
+    rx: imageWidth * .095, ry: imageHeight * .12, angle_deg: 0});
+  else addROI(shape, {x: imageWidth * .39, y: imageHeight * .38,
+    width: imageWidth * .22, height: imageHeight * .24});
+}));
+
+document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => {
+  view = button.dataset.view;
+  document.querySelectorAll("[data-view]").forEach(item => item.setAttribute("aria-pressed", item === button));
+  if (data) refreshImage();
+}));
+
+for (const id of ["vmin", "vmax"]) {
+  $(id).addEventListener("change", () => applyNumber(id));
+  $(id).addEventListener("keydown", event => {
+    if (event.key === "Enter") $(id).blur();
+    if (event.key === "Escape") syncDisplay();
+  });
+}
+$("colormap").addEventListener("change", () => applyDisplay({...sequence().display, colormap: $("colormap").value}));
+$("slideMin").addEventListener("input", () => slide("vmin", "slideMin", "slideMax", -1));
+$("slideMax").addEventListener("input", () => slide("vmax", "slideMax", "slideMin", 1));
+$("autoScale").addEventListener("click", () => {
+  const {auto_display, display} = sequence();
+  applyDisplay({...auto_display, colormap: display.colormap});
+});
+$("sequence").addEventListener("change", () => useSequence(Number($("sequence").value)));
+$("previous").addEventListener("click", () => useSequence(index - 1));
+$("next").addEventListener("click", () => useSequence(index + 1));
+$("remove").addEventListener("click", () => removeROI());
+$("cancelPolygon").addEventListener("click", cancelPolygon);
+$("copyCanvas").addEventListener("click", duplicateROI);
+$("copySidebar").addEventListener("click", duplicateROI);
+$("fitCanvas").addEventListener("click", () => resetViewport());
+$("actualSize").addEventListener("click", () => resetViewport(false));
+
+function toggleLabels() {
+  showLabels = !showLabels;
+  $("toggleLabels").setAttribute("aria-pressed", showLabels);
+  paint();
+}
+
+$("toggleLabels").addEventListener("click", toggleLabels);
+
+window.addEventListener("keydown", event => {
+  if (!data || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
+  const key = event.key.toLowerCase();
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    if (key === "c" && copyROI()) event.preventDefault();
+    if (key === "v" && clipboard && !draft) { event.preventDefault(); pasteROI(); }
+    return;
+  }
+  if (event.altKey) return;
+  if (key === " " && event.target.tagName !== "BUTTON") {
+    event.preventDefault();
+    spaceHeld = true;
+    updateCursor();
+  } else if (key === "enter" && draft && event.target.tagName !== "BUTTON") {
+    event.preventDefault();
+    completePolygon();
+  } else if (key === "escape" && draft) cancelPolygon();
+  else if (key === "delete" || key === "backspace") { event.preventDefault(); removeROI(); }
+  else if (key === "arrowleft") { event.preventDefault(); useSequence(index - 1); }
+  else if (key === "arrowright") { event.preventDefault(); useSequence(index + 1); }
+  else if (key === "l" && !event.repeat) toggleLabels();
+  else if (key === "0") resetViewport();
+});
+function releaseSpace() {
+  spaceHeld = false;
+  updateCursor();
+}
+window.addEventListener("keyup", event => {
+  if (event.key === " ") releaseSpace();
+});
+window.addEventListener("blur", releaseSpace);
+window.addEventListener("beforeunload", event => {
+  if (dirty) { event.preventDefault(); event.returnValue = ""; }
+});
+new ResizeObserver(() => {
+  if (data && fitted) resetViewport();
+  else if (data) positionCanvas();
+}).observe(stage);
+
+async function writeResult(recompute) {
+  if (!$("vmax").reportValidity()) return;
+  if (recompute && dirty) return;
+  busy = true;
+  buttons();
+  const editsAtStart = editCount;
+  try {
+    if (recompute) {
+      note("正在重算并更新图表", "pending");
+      const result = await api("/api/recompute", {});
+      note("已生成 " + result.path + " · " + result.rois + " 个 ROI", "success");
+    } else {
+      note("正在保存复核", "pending");
+      const result = await api("/api/save", documentROIs);
+      dirty = editCount !== editsAtStart;
+      saved = true;
+      note(dirty ? "已保存此前版本 · 有未保存的修改" : "已保存 " + result.path, dirty ? "pending" : "success");
+    }
+  } catch (error) {
+    note(error.message, "error");
+  } finally {
+    busy = false;
+    buttons();
+  }
+}
+$("save").addEventListener("click", () => writeResult(false));
+$("recompute").addEventListener("click", () => writeResult(true));
+$("exportLivingImage").addEventListener("click", async () => {
+  if (!$("vmax").reportValidity()) return;
+  busy = true;
+  buttons();
+  try {
+    note("正在导出 Living Image 副本", "pending");
+    const result = await api("/api/export-living-image", documentROIs);
+    note("已导出", "success");
+    $("status").title = result.path;
+  } catch (error) {
+    note(error.message, "error");
+  } finally {
+    busy = false;
+    buttons();
+  }
+});
+
+async function start() {
+  try {
+    data = await api("/api/state");
+    documentROIs = data.rois;
+    saved = data.has_saved;
+    data.sequences.forEach((current, at) => {
+      const label = [current.seq_id, current.timepoint, current.group].filter(Boolean).join(" · ");
+      $("sequence").add(new Option(label, at));
+    });
+    Object.keys(data.color_tables).forEach(name => $("colormap").add(new Option(name, name)));
+    for (const id of ["sequence", "vmin", "vmax", "colormap", "slideMin", "slideMax",
+      "autoScale", "fitCanvas", "actualSize", "toggleLabels"]) $(id).disabled = false;
+    useSequence(0);
+    note(saved ? "已加载复核版本" : "就绪");
+  } catch (error) {
+    note("初始化失败 · " + error.message, "error");
+  }
+}
+start();
+</script>
+</body>
+</html>

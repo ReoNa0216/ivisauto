@@ -1,0 +1,32 @@
+# Raw IVIS datasets and large binaries (NEVER commit to Git)
+data/
+20261112/
+Living_Image/
+raw_data/
+*.zip
+*.exe
+
+# Analysis outputs, previews, and working copies
+results/
+outputs/
+runs/
+review/
+*.xlsx
+*.png
+*.tif
+*.TIF
+
+# Local agent configuration and Git worktrees
+/.agents/
+.worktrees/
+
+# Python / IDE caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.venv/
+.DS_Store
+Thumbs.db

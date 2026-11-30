@@ -1,0 +1,12 @@
+assay: ex_vivo_organ_cohort_grid
+mode: ex_vivo_organ_cohort_grid
+calibration_scale_factor: 1.0
+segmentation:
+  rack_fraction: 0.165
+  min_area_fraction: 0.0012
+plotting:
+  colormap: ReverseRainbow
+  lower_percentile: 72
+  upper_percentile: 99.8
+  gamma: 0.85
+  opacity: 0.82

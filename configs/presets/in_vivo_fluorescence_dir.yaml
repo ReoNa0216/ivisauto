@@ -1,0 +1,14 @@
+assay: in_vivo_fluorescence_dir
+mode: in_vivo_multi_mouse
+calibration_scale_factor: 1.0
+segmentation:
+  rack_fraction: 0.22
+  min_area_fraction: 0.001
+  uniform_roi_size: true
+  include_background_roi: true
+plotting:
+  colormap: YellowHot
+  lower_percentile: 70
+  upper_percentile: 99.5
+  gamma: 0.85
+  opacity: 0.82

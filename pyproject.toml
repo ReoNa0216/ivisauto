@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ivisauto"
+version = "0.1.0"
+description = "IVIS optical image calibration, ROI review, and quantitative reporting."
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.12"
+dependencies = ["numpy", "scipy", "Pillow", "matplotlib", "openpyxl", "PyYAML"]
+
+[project.scripts]
+ivisauto = "ivisauto.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ivisauto = ["_editor.html", "_editor_launcher.bat"]
+
+[tool.setuptools.data-files]
+"share/ivisauto/presets" = ["configs/presets/*.yaml"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

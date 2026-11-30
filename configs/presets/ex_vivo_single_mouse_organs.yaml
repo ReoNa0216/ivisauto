@@ -1,0 +1,15 @@
+assay: ex_vivo_single_mouse_organs
+mode: ex_vivo_single_mouse_organs
+calibration_scale_factor: 1.0
+segmentation:
+  rack_fraction: 0.0
+  min_area_fraction: 0.001
+  organ_rows:
+    - [Liver, Lung]
+    - [Heart, Spleen, Kidney]
+plotting:
+  colormap: Inferno
+  lower_percentile: 72
+  upper_percentile: 99.8
+  gamma: 0.85
+  opacity: 0.82
