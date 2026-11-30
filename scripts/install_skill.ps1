@@ -1,13 +1,14 @@
 param(
     [switch]$NoPip,
-    [string]$TargetDir
+    [string]$TargetDir,
+    [string]$Python = 'python'
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 
 if (-not $NoPip) {
-    & python -m pip install -e $repo
+    & $Python -m pip install -e $repo
     if ($LASTEXITCODE -ne 0) { throw "pip install failed (exit $LASTEXITCODE)." }
 }
 
