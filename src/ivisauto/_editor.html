@@ -3,76 +3,117 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ivisauto · ROI 复核</title>
+<title>ivisauto ROI 复核</title>
 <style>
   :root {
     color-scheme: dark;
-    --darkroom: #0b0d10; --base: #111317; --surface: #16191f; --raised: #1e222b;
-    --line: rgba(255,255,255,.08); --text: #eceff4; --secondary: #9aa4b2; --muted: #768191;
-    --amber: #f59e0b; --amber-hover: #fbbf24; --amber-wash: rgba(245,158,11,.14);
-    --cyan: #38bdf8; --violet: #a78bfa; --success: #6ee7b7; --error: #fda39a;
-    --mono: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
-    font: 13px/1.45 "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+    --darkroom: #0b0d10; --base: #111317; --surface: #15181e; --raised: #1c2028; --thumb: #232832;
+    --line: rgba(255,255,255,.08); --text: #dde2ea; --heading: #e3e7ee; --muted: #858f9f;
+    --bright: #f4f6f9; --exponent: #8f99a8; --secondary: #a7b1bf;
+    --amber: #f59e0b; --amber-hover: #fbbf24; --amber-wash: rgba(245,158,11,.11);
+    --cyan: #38bdf8; --violet: #a78bfa; --success: #64d8ad; --error: #fda39a;
+    --mono: "Cascadia Mono", "Consolas", monospace;
+    font: 13px/1.45 "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; overflow: hidden; color: var(--text); background: var(--base); }
+  body {
+    margin: 0; height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column;
+    color: var(--text); background: var(--base);
+  }
   h1, h2, p, dl, dd { margin: 0; }
-  h1 { font-size: 16px; font-weight: 700; letter-spacing: -.025em; }
-  h2 { font-size: 13px; font-weight: 650; }
+  h1 { font-size: 17px; font-weight: 650; letter-spacing: -.025em; color: var(--bright); }
+  h2 { font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--heading); }
   button, input, select { font: inherit; color: inherit; }
   button, input:not([type=checkbox], [type=range]), select {
-    border: 1px solid var(--line); border-radius: 5px; background: var(--raised);
+    border: 1px solid var(--line); border-radius: 6px; background: var(--raised);
   }
-  button { min-height: 29px; padding: 3px 9px; white-space: nowrap; cursor: pointer; }
-  button, .roi-row { transition: background-color 120ms, color 120ms, border-color 120ms; }
-  button:hover:not(:disabled) { background: #2a2e38; }
-  button:disabled { opacity: .48; cursor: default; }
+  button {
+    min-height: 29px; padding: 3px 9px; white-space: nowrap; cursor: pointer;
+    transition: background-color 150ms, border-color 150ms, color 150ms, box-shadow 150ms, transform 150ms;
+  }
+  button:hover:not(:disabled) { background: #2a303b; border-color: rgba(255,255,255,.14); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { color: var(--muted); cursor: default; }
   :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-  input:not([type=checkbox], [type=range]), select { min-height: 28px; width: 100%; min-width: 0; padding: 3px 6px; }
+  input:not([type=checkbox], [type=range]), select {
+    min-height: 29px; width: 100%; min-width: 0; padding: 3px 7px; font-size: 13px;
+  }
   input[type=checkbox] { margin: 0; accent-color: var(--amber); }
   input[type=number] { appearance: textfield; }
   input::-webkit-inner-spin-button { appearance: none; }
   [hidden] { display: none !important; }
-  .numeric, #sequence, #sequenceCount, #channelMeta, #zoomLevel, #vmin, #vmax, #imageMeta, dd {
-    font-family: var(--mono); font-variant-numeric: tabular-nums;
-  }
-  .top, .brand, .nav, .views, .actions, .canvas-tools, .range-fields, .section-head, .add, .check {
+  .numeric, .kpi-value, .metrics dd { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .top, .identity, .brand, .nav, .views, .actions, .canvas-tools, .range-fields,
+  .section-head, .section-actions, .add, .check {
     display: flex; align-items: center; gap: 6px;
   }
   .top {
-    height: 48px; padding: 0 14px; gap: 14px; background: var(--surface);
+    flex: none; min-height: 48px; padding: 0 14px; gap: 14px; background: var(--surface);
     border-bottom: 1px solid var(--line); position: relative; z-index: 2;
   }
-  .brand { flex: none; gap: 8px; }
-  .brand-mark {
-    width: 20px; height: 20px; display: grid; place-items: center;
-    background: conic-gradient(from 30deg, var(--amber) 55deg, #92570a 55deg 60deg, var(--amber) 60deg 115deg, #92570a 115deg 120deg);
-    border-radius: 50%;
-  }
-  .brand-mark::after { content: ""; width: 8px; height: 8px; background: var(--surface); transform: rotate(30deg); border-radius: 2px; }
+  .identity { flex: 1; min-width: 0; gap: 12px; }
+  .brand { flex: none; gap: 7px; padding-right: 12px; border-right: 1px solid var(--line); }
+  .brand-mark { flex: none; color: var(--amber); }
   .nav { flex: 1; min-width: 0; }
-  #previous, #next { width: 28px; flex: none; padding: 0; }
-  #sequence { max-width: 265px; }
-  #sequenceCount, #channelMeta { color: var(--secondary); white-space: nowrap; flex: none; }
-  #channelMeta { padding: 2px 7px; border-radius: 12px; background: var(--raised); font-size: 11px; }
-  .views { padding: 2px; gap: 1px; background: var(--base); border-radius: 6px; flex: none; }
-  .views button { min-height: 25px; background: transparent; color: var(--secondary); border-color: transparent; }
-  .views button[aria-pressed=true], .canvas-tools button[aria-pressed=true] { color: var(--amber-hover); background: var(--amber-wash); }
-  .actions { flex: none; }
-  .ghost { background: transparent; color: var(--secondary); }
-  #save { font-weight: 650; border-color: rgba(255,255,255,.2); }
-  .primary { background: var(--amber); color: #1c1307; border-color: transparent; font-weight: 750; }
-  .primary:hover:not(:disabled) { background: var(--amber-hover); }
-  .status {
-    max-width: 145px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: 11px; padding: 3px 8px; border-radius: 20px; color: var(--secondary); background: var(--base);
+  #previous, #next { width: 26px; flex: none; padding: 0; font-size: 17px; line-height: 1; }
+  #sequence { flex: 0 1 254px; text-overflow: ellipsis; }
+  .badge {
+    padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,.05);
+    font-size: 11px; color: var(--muted); white-space: nowrap;
   }
-  .status[data-tone=pending] { color: var(--amber-hover); background: var(--amber-wash); }
-  .status[data-tone=success] { color: var(--success); background: rgba(110,231,183,.10); }
-  .status[data-tone=error] { color: var(--error); background: rgba(253,163,154,.10); }
-  .workspace { height: calc(100vh - 48px); display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
-  .optics { display: grid; grid-template-rows: minmax(0, 1fr) 64px; min-width: 0; }
-  .stage { position: relative; isolation: isolate; overflow: hidden; touch-action: none; background: var(--darkroom); }
+  .badge:empty { display: none; }
+  .nav .badge { flex: none; }
+  #sequenceCount { color: var(--secondary); }
+  .view-zone { flex: none; border-inline: 1px solid var(--line); padding-inline: 14px; }
+  .views {
+    padding: 2px; gap: 1px; background: var(--darkroom); border-radius: 8px;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.4);
+  }
+  .views button { min-height: 26px; padding-inline: 8px; background: transparent; color: var(--secondary); border-color: transparent; }
+  .views button[aria-pressed=true] {
+    color: var(--bright); background: var(--thumb); border-color: rgba(255,255,255,.04);
+    border-top-color: rgba(255,255,255,.15); box-shadow: 0 1px 3px rgba(0,0,0,.45);
+  }
+  .views button[aria-pressed=false]:hover { background: var(--raised); }
+  .actions { gap: 7px; min-width: 0; }
+  .ghost { background: transparent; color: var(--secondary); }
+  #save { font-weight: 600; border-color: rgba(255,255,255,.16); }
+  .primary {
+    background: var(--amber); color: #1c1307; border-color: transparent; font-weight: 700;
+    box-shadow: inset 0 1px rgba(255,255,255,.2);
+  }
+  .primary:hover:not(:disabled) { background: var(--amber-hover); box-shadow: 0 2px 10px rgba(245,158,11,.22); }
+  .primary:disabled {
+    color: #c6a87a; background: var(--amber-wash); border-color: rgba(245,158,11,.16); box-shadow: none;
+  }
+  .status {
+    --status-color: var(--success); display: flex; align-items: center; gap: 6px;
+    min-width: 0; max-width: 138px; font-size: 11px; color: var(--secondary);
+  }
+  .status::before {
+    content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%;
+    background: var(--status-color); box-shadow: 0 0 7px var(--status-color);
+  }
+  .status[data-tone=pending] { --status-color: var(--amber); }
+  .status[data-tone=error] { --status-color: var(--error); color: var(--error); }
+  #statusText, #imageTitle, .roi-name, #measurementLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #shortcutHelp { flex: none; width: 29px; padding-inline: 0; font-weight: 600; }
+  #shortcutHelp[aria-expanded=true] { background: var(--thumb); color: var(--bright); }
+  .shortcut-popover {
+    position: absolute; right: 14px; top: calc(100% + 7px); width: min(312px, calc(100vw - 28px));
+    padding: 13px 14px; border: 1px solid var(--line); border-radius: 9px; background: #1b1f27;
+    box-shadow: 0 12px 28px rgba(0,0,0,.42);
+  }
+  .shortcut-popover dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin-top: 10px; }
+  .shortcut-popover dt { color: var(--secondary); }
+  .shortcut-popover dd { text-align: right; font-size: 12px; }
+  kbd { font: 11px/1.45 var(--mono); }
+  .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+  .optics { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; }
+  .stage {
+    position: relative; isolation: isolate; overflow: hidden; touch-action: none;
+    background: radial-gradient(ellipse at 50% 43%, #151920, var(--darkroom) 76%);
+  }
   canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .stage[data-cursor=grab] { cursor: grab; }
   .stage[data-cursor=grabbing] { cursor: grabbing; }
@@ -80,127 +121,194 @@
   .canvas-tools, .image-info, #guide { position: absolute; z-index: 1; }
   .canvas-tools {
     top: 12px; right: 12px; gap: 2px; padding: 3px;
-    border-radius: 7px; background: rgba(30,34,43,.91);
+    border: 1px solid var(--line); border-radius: 8px; background: rgba(16,19,24,.82);
+    backdrop-filter: blur(12px); box-shadow: 0 4px 14px rgba(0,0,0,.25);
   }
-  .canvas-tools button { background: transparent; border-color: transparent; min-height: 26px; padding-inline: 6px; }
-  #zoomLevel { color: var(--secondary); padding: 0 5px; font-size: 11px; }
+  .canvas-tools button { background: transparent; border-color: transparent; min-height: 26px; padding-inline: 7px; }
+  .canvas-tools button[aria-pressed=true]:not(#toggleLabels) { background: var(--thumb); color: var(--bright); }
+  #toggleLabels::before {
+    content: ""; display: inline-block; width: 5px; height: 5px; margin-right: 5px; vertical-align: .14em;
+    border-radius: 50%; background: var(--muted); opacity: .45;
+  }
+  #toggleLabels[aria-pressed=true]::before { background: #b7c5d7; opacity: 1; }
+  #zoomLevel { color: var(--secondary); padding: 0 7px; font-size: 12px; border-right: 1px solid var(--line); }
   .image-info, #guide { left: 13px; bottom: 11px; max-width: calc(100% - 26px); }
-  .image-info { display: flex; gap: 8px; align-items: baseline; padding: 3px 7px; background: rgba(11,13,16,.87); border-radius: 4px; }
-  #imageTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #imageMeta, .hint, #legendUnit { font-size: 11px; color: var(--secondary); }
-  #imageMeta { white-space: nowrap; }
-  #guide { bottom: 39px; padding: 4px 7px; border-radius: 5px; background: var(--raised); }
+  .image-info { display: flex; gap: 6px; align-items: center; pointer-events: none; }
+  #imageTitle, .stage-chip { padding: 3px 7px; border-radius: 5px; background: rgba(11,13,17,.87); }
+  #imageTitle { color: var(--heading); }
+  .stage-chip { flex: none; white-space: nowrap; color: var(--secondary); font-size: 11px; }
+  #dragHud { color: #ffd487; }
+  .hint { font-size: 11px; color: var(--muted); }
+  #guide { bottom: 42px; padding: 4px 7px; border-radius: 6px; background: var(--raised); }
   #guide:has(#cancelPolygon[hidden]) { display: none; }
   #cancelPolygon { margin-left: 7px; }
-  .scale { display: flex; align-items: center; gap: 12px; padding: 5px 13px; border-top: 1px solid var(--line); }
-  .range-fields { align-items: start; gap: 7px; }
-  .range-fields label, .palette { color: var(--secondary); font-size: 11px; }
-  .range-fields input, .palette select { display: block; color: var(--text); font-size: 12px; }
-  .range-fields input { max-width: 76px; }
-  .scale-ramp { flex: 1; min-width: 68px; }
-  .scale-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-  #legendUnit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #scaleMode { color: var(--secondary); font-size: 11px; white-space: nowrap; }
-  #gradient { margin: 3px 0 1px; height: 7px; border-radius: 2px; background: var(--raised); }
-  .sliders { position: relative; height: 13px; --range-start: 0%; --range-end: 100%; }
+  .scale {
+    display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 6px 14px;
+    background: var(--base); border-top: 1px solid var(--line);
+  }
+  .range-fields { gap: 7px; }
+  .range-fields label, .palette { color: var(--muted); font-size: 11px; }
+  .range-fields input, .palette select { display: block; color: var(--text); margin-top: 2px; }
+  .range-fields input { width: 80px; }
+  .scale-ramp { flex: 1; min-width: 0; }
+  .scale-caption { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+  #legendTitle { font-size: 12px; font-weight: 600; color: var(--heading); }
+  #legendUnit { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  #scaleMode { margin-left: auto; }
+  #gradient { margin: 3px 0 1px; height: 8px; border-radius: 2px; background: var(--raised); }
+  .sliders { position: relative; height: 16px; --range-start: 0%; --range-end: 100%; }
   .sliders::before {
-    content: ""; position: absolute; inset: 6px 6px auto; height: 2px; border-radius: 2px;
-    background: linear-gradient(to right, var(--raised) var(--range-start), var(--amber) var(--range-start) var(--range-end), var(--raised) var(--range-end));
+    content: ""; position: absolute; inset: 7px 6px auto; height: 2px; border-radius: 2px;
+    background: linear-gradient(to right, #2c333e var(--range-start), #8e99aa var(--range-start) var(--range-end), #2c333e var(--range-end));
   }
   .sliders input {
-    appearance: none; position: absolute; inset: 0; width: 100%; height: 13px; margin: 0;
+    appearance: none; position: absolute; inset: 0; width: 100%; height: 16px; margin: 0;
     background: transparent; pointer-events: none;
   }
   .sliders input:focus-visible { z-index: 1; }
   .sliders input::-webkit-slider-thumb {
-    appearance: none; width: 12px; height: 12px; border-radius: 3px; background: var(--amber);
-    border: 1px solid var(--darkroom); pointer-events: auto; cursor: ew-resize;
+    appearance: none; width: 12px; height: 14px; border-radius: 3px; background: var(--bright);
+    border: 1px solid var(--darkroom); pointer-events: auto; cursor: ew-resize; transition: box-shadow 150ms;
   }
   .sliders input::-moz-range-thumb {
-    width: 10px; height: 10px; border-radius: 3px; background: var(--amber);
-    border: 1px solid var(--darkroom); pointer-events: auto; cursor: ew-resize;
+    width: 10px; height: 12px; border-radius: 3px; background: var(--bright);
+    border: 1px solid var(--darkroom); pointer-events: auto; cursor: ew-resize; transition: box-shadow 150ms;
   }
-  .palette select { min-width: 107px; }
-  aside { overflow: auto; background: var(--surface); border-left: 1px solid var(--line); scrollbar-width: thin; }
-  aside section { padding: 15px 15px 16px; }
+  .sliders input:is(:hover, :focus-visible)::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--amber-wash), 0 0 7px var(--amber); }
+  .sliders input:is(:hover, :focus-visible)::-moz-range-thumb { box-shadow: 0 0 0 2px var(--amber-wash), 0 0 7px var(--amber); }
+  .palette select { min-width: 104px; }
+  aside { min-height: 0; overflow: auto; background: var(--surface); border-left: 1px solid var(--line); scrollbar-width: thin; }
+  aside section { padding: 13px 14px 14px; }
   aside section + section { border-top: 1px solid var(--line); }
-  .section-head { min-height: 25px; justify-content: space-between; margin-bottom: 8px; }
+  .section-head { min-height: 24px; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .section-head h2 { flex: none; }
+  .section-actions { justify-content: flex-end; }
   .add { gap: 4px; margin-bottom: 8px; }
-  .add button { flex: 1; padding-inline: 4px; }
-  .roi-row { display: flex; align-items: center; border-radius: 5px; min-width: 0; }
-  .roi-row:hover, .roi-row:focus-within { background: var(--raised); }
-  .roi-row.active { background: var(--amber-wash); }
-  .roi-choice { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 7px; border: 0; }
-  .roi-choice, .roi-choice:hover:not(:disabled), .row-delete, .row-delete:hover:not(:disabled) { background: transparent; }
+  .add button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding-inline: 4px; }
+  .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+  .roi-row {
+    display: flex; align-items: center; border-radius: 4px; min-width: 0; padding-inline: 3px;
+    transition: background-color 150ms;
+  }
+  .roi-row:is(:hover, :focus-within, .highlighted) { background: var(--raised); }
+  .roi-row.active { background: var(--amber-wash); box-shadow: inset 2px 0 var(--amber); }
+  .roi-row.active:is(:hover, :focus-within, .highlighted) { background: rgba(245,158,11,.16); }
+  .roi-choice { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 4px 6px; border: 0; font-size: 13px; }
+  .roi-choice, .roi-choice:hover:not(:disabled) { background: transparent; }
   .shape { width: 12px; height: 10px; flex: none; border: 1px solid currentColor; color: var(--cyan); }
   .shape.ellipse { border-radius: 50%; }
   .shape.polygon { width: 12px; height: 12px; transform: scale(.8) rotate(45deg); border-radius: 1px; }
   .shape.bg { color: var(--violet); border-style: dashed; }
   .active .shape { color: var(--amber); }
-  .roi-name, #measurementLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .roi-mouse { color: var(--secondary); font-size: 11px; }
-  .roi-note { color: var(--violet); background: rgba(167,139,250,.12); border-radius: 8px; padding: 0 5px; font-size: 11px; }
-  .row-delete { opacity: 0; padding-inline: 7px; border-color: transparent; color: var(--secondary); }
-  .roi-row:hover .row-delete, .roi-row:focus-within .row-delete { opacity: 1; }
-  .row-delete:hover:not(:disabled), .delete:hover:not(:disabled), .alert { color: var(--error); }
-  .delete { color: var(--secondary); min-height: 23px; padding-block: 1px; }
+  .roi-mouse { color: var(--muted); font-size: 11px; }
+  .roi-note { color: #c4b5fd; background: rgba(167,139,250,.12); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+  .row-actions { display: flex; gap: 2px; opacity: 0; transition: opacity 150ms; }
+  .roi-row:is(:hover, :focus-within) .row-actions { opacity: 1; }
+  .row-actions button {
+    display: grid; place-items: center; width: 24px; min-height: 24px; padding: 0;
+    border-color: transparent; background: transparent; color: var(--secondary);
+  }
+  .row-actions button:disabled { color: var(--muted); }
+  .row-delete:hover:not(:disabled), .delete:hover:not(:disabled), .metrics dd.alert, #sceneQc .alert { color: var(--error); }
+  .delete { color: var(--secondary); font-size: 12px; min-height: 24px; padding-block: 1px; }
   #properties { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
-  #properties label { min-width: 0; color: var(--secondary); font-size: 11px; }
+  #properties label { min-width: 0; color: var(--muted); font-size: 11px; }
   #properties input:not([type=checkbox]) { display: block; color: var(--text); margin-top: 3px; }
   .check { grid-column: span 2; min-height: 23px; }
-  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 3px 0 10px; }
-  .kpi { min-width: 0; padding: 8px; background: var(--base); border-radius: 5px; }
-  .kpi dt, .kpi .kpi-unit { color: var(--secondary); font-size: 11px; }
-  .kpi-value { color: var(--text); font-size: 22px; font-weight: 650; line-height: 1.25; }
-  .kpi-unit { overflow-wrap: anywhere; min-height: 2.8em; }
-  .metrics { display: grid; grid-template-columns: 1fr auto; gap: 4px 7px; align-items: baseline; font-size: 11px; }
-  .metrics dt { color: var(--secondary); }
-  .metrics dd { text-align: right; }
-  #sceneQc { display: flex; flex-wrap: wrap; gap: 3px 8px; margin-top: 11px; color: var(--secondary); font-size: 11px; }
-  @media (max-width: 1200px) {
-    .top { gap: 8px; padding-inline: 8px; }
-    .status { max-width: 95px; }
+  .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 3px 0 10px; }
+  .kpi { display: grid; grid-template-rows: auto auto 1fr; gap: 3px; padding: 8px; background: var(--base); border: 1px solid var(--line); border-radius: 6px; }
+  .kpi dt, .kpi-unit { color: var(--muted); font-size: 11px; }
+  .kpi-value { color: var(--bright); font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
+  .kpi-exponent { color: var(--exponent); }
+  .kpi-unit { overflow-wrap: anywhere; }
+  .metrics { display: grid; grid-template-columns: 1fr auto; gap: 4px 7px; align-items: baseline; font-size: 12px; }
+  .metrics dt { color: var(--muted); }
+  .metrics dd { text-align: right; color: var(--text); }
+  #sceneQc { display: flex; flex-wrap: wrap; gap: 3px 8px; margin-top: 10px; color: var(--muted); font-size: 11px; }
+  @media (max-width: 1120px) {
+    .top { gap: 8px; padding-inline: 9px; }
+    .view-zone { padding-inline: 8px; }
+    .status { max-width: 104px; }
   }
   @media (max-width: 1000px) {
-    .workspace { grid-template-columns: minmax(0, 1fr) 280px; }
-    .status { position: absolute; top: 52px; right: 12px; max-width: 50vw; }
-    .canvas-tools { top: 31px; }
-    #channelMeta, #scaleMode { display: none; }
-    .scale { gap: 6px; padding-inline: 6px; }
+    .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding-block: 5px; }
+    .view-zone { border-right: 0; padding-right: 0; }
+    .actions { grid-column: 1 / -1; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 5px; }
+    .status { max-width: 170px; margin-right: auto; }
+    .workspace { grid-template-columns: minmax(0, 1fr) 294px; }
+    .scale { gap: 8px; padding-inline: 8px; }
   }
-  @media (max-width: 720px) {
-    .top { overflow-x: auto; }
-    .nav { flex: 0 0 145px; }
-    .status { position: static; }
-    .workspace { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(170px, 56%) minmax(0,1fr); }
+  @media (max-width: 740px) {
+    .workspace { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(165px, 57%) minmax(0,1fr); }
     aside { border-top: 1px solid var(--line); border-left: 0; }
-    .canvas-tools { top: 8px; }
-    .range-fields input { width: 58px; }
-    .palette select { min-width: 90px; }
-    .scale-ramp { min-width: 30px; }
+    .canvas-tools { top: 8px; right: 8px; }
+  }
+  @media (min-width: 741px) and (max-width: 900px), (max-width: 600px) {
+    .scale { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 7px; }
+    .scale-ramp { grid-column: 1 / -1; }
+    .range-fields { max-width: 167px; }
+    .range-fields label { flex: 1; min-width: 0; }
+    .range-fields input { width: 100%; }
+    .palette select { min-width: 0; }
+  }
+  @media (max-width: 620px) {
+    .top { grid-template-columns: minmax(0, 1fr); }
+    .view-zone { justify-self: start; border: 0; padding: 0; }
+    .identity { gap: 5px; }
+    .brand { gap: 5px; padding-right: 5px; }
+    .nav { gap: 3px; }
+    .nav .badge { padding-inline: 3px; }
+    .actions { gap: 4px; }
+    .actions > button { padding-inline: 5px; }
+    .image-info { left: 8px; bottom: 7px; max-width: calc(100% - 16px); }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="brand-mark" aria-hidden="true"></span><h1>ivisauto</h1></div>
-  <div class="nav" role="group" aria-label="采集序列">
-    <button id="previous" aria-label="上一序列" title="上一序列（←）" disabled>←</button>
-    <select id="sequence" aria-label="采集序列" disabled></select>
-    <button id="next" aria-label="下一序列" title="下一序列（→）" disabled>→</button>
-    <span id="sequenceCount"></span><span id="channelMeta" hidden></span>
+  <div class="identity">
+    <div class="brand">
+      <svg class="brand-mark icon" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="m14.31 8 5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83m13.79-4-5.74 9.94"/>
+      </svg>
+      <h1>ivisauto</h1>
+    </div>
+    <div class="nav" role="group" aria-label="采集序列">
+      <button id="previous" aria-label="上一序列" title="上一序列（←）" disabled>‹</button>
+      <select id="sequence" aria-label="采集序列" disabled></select>
+      <button id="next" aria-label="下一序列" title="下一序列（→）" disabled>›</button>
+      <span id="sequenceCount" class="badge numeric"></span>
+      <span id="channelMeta" class="badge numeric" hidden></span>
+      <span id="timepointMeta" class="badge numeric" hidden></span>
+    </div>
   </div>
-  <div class="views" role="group" aria-label="图像视图">
-    <button data-view="overlay" aria-pressed="true">叠加</button>
-    <button data-view="white" aria-pressed="false">白光</button>
-    <button data-view="fluorescence" aria-pressed="false">信号</button>
+  <div class="view-zone">
+    <div class="views" role="group" aria-label="图像视图">
+      <button data-view="overlay" aria-pressed="true">叠加</button>
+      <button data-view="white" aria-pressed="false">白光</button>
+      <button data-view="fluorescence" aria-pressed="false">信号</button>
+    </div>
   </div>
-  <p id="status" class="status" role="status" data-tone="pending">正在加载</p>
   <div class="actions">
-    <button id="exportLivingImage" class="ghost" title="导出 Living Image 复核副本" disabled>导出 Living Image 副本</button>
+    <p id="status" class="status" role="status" data-tone="pending"><span id="statusText">正在加载</span></p>
+    <button id="shortcutHelp" class="ghost" aria-label="键盘快捷键" title="键盘快捷键" aria-controls="shortcutPopover" aria-expanded="false">?</button>
+    <button id="exportLivingImage" class="ghost" title="导出 Living Image 复核副本" disabled>导出 Living Image</button>
     <button id="save" disabled>保存复核</button>
     <button id="recompute" class="primary" disabled>重算终版</button>
+  </div>
+  <div id="shortcutPopover" class="shortcut-popover" role="region" aria-labelledby="shortcutHeading" hidden>
+    <h2 id="shortcutHeading">键盘快捷键</h2>
+    <dl>
+      <dt>滚轮</dt><dd>缩放</dd>
+      <dt>空格或中键</dt><dd>平移</dd>
+      <dt><kbd>0</kbd></dt><dd>适应画布</dd>
+      <dt><kbd>L</kbd></dt><dd>显示/隐藏标签</dd>
+      <dt><kbd>Ctrl+C</kbd> / <kbd>Ctrl+V</kbd></dt><dd>复制等大 ROI</dd>
+      <dt><kbd>Delete</kbd></dt><dd>删除 ROI</dd>
+      <dt><kbd>Ctrl+S</kbd></dt><dd>保存复核</dd>
+    </dl>
   </div>
 </header>
 <main class="workspace">
@@ -208,27 +316,31 @@
     <div class="stage" id="stage">
       <canvas id="canvas" aria-label="ROI 图像编辑区" width="480" height="480" hidden></canvas>
       <div class="canvas-tools" role="group" aria-label="画布工具">
-        <span id="zoomLevel" aria-label="缩放倍率">—</span>
-        <button id="fitCanvas" title="适应画布（0）" disabled>适应画布</button>
+        <span id="zoomLevel" class="numeric" aria-label="缩放倍率">—</span>
+        <button id="fitCanvas" title="适应画布（0）" disabled>适应</button>
         <button id="actualSize" title="原始像素大小" disabled>1:1</button>
         <button id="toggleLabels" aria-pressed="true" title="切换 ROI 标签（L）" disabled>标签</button>
-        <button id="copyCanvas" title="复制等大 ROI" disabled>复制等大 ROI</button>
+        <button id="copyCanvas" title="复制等大 ROI" disabled>复制等大</button>
       </div>
-      <div class="image-info"><h2 id="imageTitle">采集图像</h2><p id="imageMeta"></p></div>
+      <div class="image-info">
+        <h2 id="imageTitle">采集图像</h2>
+        <p id="imageMeta" class="stage-chip numeric" hidden></p>
+        <p id="dragHud" class="stage-chip numeric" hidden></p>
+      </div>
       <p id="guide" class="hint"><span id="guideText"></span><button id="cancelPolygon" hidden>取消绘制</button></p>
     </div>
     <div class="scale" role="group" aria-label="同通道共享色标">
-      <div class="range-fields">
-        <label>下限<input id="vmin" type="number" step="any" disabled></label>
-        <label>上限<input id="vmax" type="number" step="any" disabled></label>
-      </div>
       <div class="scale-ramp">
-        <div class="scale-caption"><span id="legendUnit"></span><span id="scaleMode"></span></div>
+        <div class="scale-caption"><span id="legendTitle"></span><span id="legendUnit"></span><span id="scaleMode" class="badge"></span></div>
         <div id="gradient" aria-hidden="true"></div>
         <div class="sliders" id="sliders">
           <input id="slideMin" type="range" min="0" max="1000" aria-label="拖动色标下限" disabled>
           <input id="slideMax" type="range" min="0" max="1000" aria-label="拖动色标上限" disabled>
         </div>
+      </div>
+      <div class="range-fields">
+        <label>下限<input id="vmin" class="numeric" type="number" step="any" disabled></label>
+        <label>上限<input id="vmax" class="numeric" type="number" step="any" disabled></label>
       </div>
       <button id="autoScale" disabled>自动量程</button>
       <label class="palette">伪彩色表<select id="colormap" disabled></select></label>
@@ -236,17 +348,42 @@
   </section>
   <aside aria-label="ROI 及定量">
     <section aria-labelledby="roiHeading">
-      <div class="section-head"><h2 id="roiHeading">ROI 管理</h2><span id="roiCount" class="hint"></span></div>
+      <div class="section-head"><h2 id="roiHeading">ROI 管理</h2><span id="roiCount" class="badge"></span></div>
       <div class="add">
-        <button data-add="ellipse" disabled>+ 椭圆</button>
-        <button data-add="rect" disabled>+ 矩形</button>
-        <button data-add="polygon" disabled>+ 多边形</button>
-        <button id="copySidebar" disabled>复制等大</button>
+        <button data-add="ellipse" disabled>
+          <svg class="icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="8" rx="6" ry="4.5"/></svg>椭圆
+        </button>
+        <button data-add="rect" disabled>
+          <svg class="icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="1"/></svg>矩形
+        </button>
+        <button data-add="polygon" disabled>
+          <svg class="icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="m2.5 10 2-6.5 6-1 3 4.5-1.5 6-6.5.5Z"/></svg>多边形
+        </button>
+        <button id="copySidebar" disabled>
+          <svg class="icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+            <g id="copyIcon"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1"/></g>
+          </svg>复制等大
+        </button>
       </div>
       <div id="roiList"></div>
+      <template id="roiRowActions">
+        <div class="row-actions">
+          <button class="row-copy">
+            <svg class="icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><use href="#copyIcon"/></svg>
+          </button>
+          <button class="row-delete">
+            <svg class="icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 4.5h11m-7.5 0v-2h4v2m2 0-.7 8.2a1 1 0 0 1-1 .8H5.7a1 1 0 0 1-1-.8L4 4.5M6.5 7v3.5M9.5 7v3.5"/>
+            </svg>
+          </button>
+        </div>
+      </template>
     </section>
     <section aria-labelledby="propertiesHeading">
-      <div class="section-head"><h2 id="propertiesHeading">选中 ROI 属性</h2><button id="remove" class="delete" disabled>删除</button></div>
+      <div class="section-head">
+        <h2 id="propertiesHeading">选中 ROI 属性</h2>
+        <div class="section-actions"><span id="selectionKind" class="badge"></span><button id="remove" class="delete" disabled>删除</button></div>
+      </div>
       <p id="noSelection" class="hint">在画布或列表中选择 ROI。</p>
       <div id="properties" hidden>
         <label>标签<input id="label" type="text"></label>
@@ -257,10 +394,10 @@
       </div>
     </section>
     <section aria-labelledby="measurementHeading">
-      <div class="section-head"><h2 id="measurementHeading">实时定量</h2><span id="measurementLabel" class="hint"></span></div>
+      <div class="section-head"><h2 id="measurementHeading">实时定量</h2><span id="measurementLabel" class="badge"></span></div>
       <dl class="kpis">
-        <div class="kpi"><dt id="totalLabel">总辐射效率 · Total RE</dt><dd id="totalValue" class="kpi-value">—</dd><dd id="totalUnit" class="kpi-unit"></dd></div>
-        <div class="kpi"><dt id="avgLabel">平均辐射效率 · Avg RE</dt><dd id="avgValue" class="kpi-value">—</dd><dd id="avgUnit" class="kpi-unit"></dd></div>
+        <div class="kpi"><dt id="totalLabel">总辐射效率</dt><dd id="totalValue" class="kpi-value">—</dd><dd id="totalUnit" class="kpi-unit"></dd></div>
+        <div class="kpi"><dt id="avgLabel">平均辐射效率</dt><dd id="avgValue" class="kpi-value">—</dd><dd id="avgUnit" class="kpi-unit"></dd></div>
       </dl>
       <dl id="metrics" class="metrics"></dl>
       <p id="sceneQc"></p>
@@ -274,8 +411,11 @@ const $ = id => document.getElementById(id);
 const canvas = $("canvas");
 const ctx = canvas.getContext("2d");
 const stage = $("stage");
+const roiList = $("roiList");
+const shortcutHelp = $("shortcutHelp");
+const shortcutPopover = $("shortcutPopover");
 const styles = getComputedStyle(document.documentElement);
-const colors = Object.fromEntries(["amber", "cyan", "violet", "darkroom", "text"].map(name =>
+const colors = Object.fromEntries(["amber", "cyan", "violet", "darkroom", "bright"].map(name =>
   [name, styles.getPropertyValue("--" + name).trim()]));
 const names = { ellipse: "椭圆", rect: "矩形", polygon: "多边形" };
 const fields = ["label", "mouse_id", "group", "organ", "is_background"];
@@ -285,7 +425,7 @@ let draft = null, drag = null, saved = false, dirty = false, busy = false, editC
 let measurements = [], renderRequest = 0, measureRequest = 0, renderTimer, measureTimer;
 let zoom = 1, offsetX = 0, offsetY = 0, fitted = true;
 let imageWidth, imageHeight, imageLeft, imageTop;
-let pan = null, spaceHeld = false, showLabels = true, clipboard = null, rangeDomain;
+let pan = null, spaceHeld = false, showLabels = true, hoveredID = "", clipboard = null, rangeDomain;
 
 const sequence = () => data.sequences[index];
 const grid = () => documentROIs.sequences[sequence().seq_id];
@@ -299,9 +439,9 @@ const cssPixel = () => 1 / zoom;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
 function note(message, tone = "neutral") {
-  $("status").textContent = message;
+  $("statusText").textContent = message;
   $("status").title = message;
-  $("status").dataset.tone = tone;
+  $("status").dataset.tone = dirty && tone !== "error" ? "pending" : tone;
 }
 
 function buttons() {
@@ -334,6 +474,8 @@ function useSequence(next) {
   if (drag) drag.roi.geometry_px = drag.original;
   index = next;
   draft = drag = pan = null;
+  hoveredID = "";
+  showDragHUD();
   updateCursor();
   picture?.close();
   picture = null;
@@ -341,7 +483,8 @@ function useSequence(next) {
   selectedID = allROIs().find(roi => !roi.is_background)?.id || allROIs()[0]?.id || "";
   const current = sequence();
   $("sequence").value = index;
-  $("sequenceCount").textContent = (index + 1) + "/" + data.sequences.length;
+  $("sequence").title = $("sequence").selectedOptions[0].text;
+  $("sequenceCount").textContent = (index + 1) + " / " + data.sequences.length;
   $("previous").disabled = index === 0;
   $("next").disabled = index === data.sequences.length - 1;
   imageWidth = grid().image_width;
@@ -349,15 +492,18 @@ function useSequence(next) {
   canvas.hidden = false;
   $("imageTitle").textContent = current.seq_id;
   $("imageMeta").textContent = imageWidth + " × " + imageHeight + " px";
+  $("imageMeta").hidden = false;
   const wavelengths = current.channel_values.filter(value => value != null).join("/");
-  const channel = [wavelengths && wavelengths + " nm", current.timepoint].filter(Boolean).join(" · ");
-  $("channelMeta").textContent = channel;
-  $("channelMeta").hidden = !channel;
-  $("legendUnit").textContent = current.quantity + " · " + unit(current.unit);
+  $("channelMeta").textContent = wavelengths ? wavelengths + " nm" : "";
+  $("channelMeta").hidden = !wavelengths;
+  $("timepointMeta").textContent = current.timepoint;
+  $("timepointMeta").hidden = !current.timepoint;
+  $("legendTitle").textContent = current.quantity;
+  $("legendUnit").textContent = unit(current.unit);
   $("legendUnit").title = $("legendUnit").textContent;
   const efficiency = current.quantity === "Radiant Efficiency";
-  $("totalLabel").textContent = efficiency ? "总辐射效率 · Total RE" : "总光通量 · Total Flux";
-  $("avgLabel").textContent = efficiency ? "平均辐射效率 · Avg RE" : "平均辐亮度 · Avg Radiance";
+  $("totalLabel").textContent = efficiency ? "总辐射效率" : "总光通量";
+  $("avgLabel").textContent = efficiency ? "平均辐射效率" : "平均辐亮度";
   $("totalUnit").textContent = unit(current.total_unit);
   $("avgUnit").textContent = unit(current.unit);
   syncDisplay();
@@ -375,7 +521,7 @@ function showQC() {
     ["全图饱和 " + current.qc.saturated_pixels + " px", current.qc.saturated_pixels > 0]
   ];
   if (current.is_repeat) items.push(["重复拍 " + current.repeat_note, true]);
-  if (current.qc.missing_fluorescent_reference) items.push(["缺荧光参考图 · Radiance", true]);
+  if (current.qc.missing_fluorescent_reference) items.push(["缺荧光参考图（Radiance）", true]);
   if (current.qc.invalid_reference_pixels) items.push(["无效参考 " + current.qc.invalid_reference_pixels + " px", true]);
   for (const [message, alert] of items) {
     const label = document.createElement("span");
@@ -401,7 +547,7 @@ function syncDisplay(resetDomain = true) {
     const decode = logarithmic ? Math.exp : value => value;
     const padding = logarithmic ? Math.max((encode(high) - encode(low)) / 4, Math.log(2)) : (high - low) / 2;
     rangeDomain = {start: encode(low) - padding, end: encode(high) + padding, encode, decode};
-    $("scaleMode").textContent = logarithmic ? "对数滑块" : "线性滑块";
+    $("scaleMode").textContent = logarithmic ? "对数" : "线性";
   }
   const {start, end, encode} = rangeDomain;
   for (const [key, id, property] of [["vmin", "slideMin", "--range-start"], ["vmax", "slideMax", "--range-end"]]) {
@@ -428,7 +574,7 @@ async function refreshImage() {
       next.close();
     }
   } catch (error) {
-    if (request === renderRequest) note("图像加载失败 · " + error.message, "error");
+    if (request === renderRequest) note("图像加载失败：" + error.message, "error");
   }
 }
 
@@ -442,15 +588,30 @@ async function refreshMeasurement() {
       showMeasurement();
     }
   } catch (error) {
-    if (request === measureRequest) note("试算失败 · " + error.message, "error");
+    if (request === measureRequest) note("试算失败：" + error.message, "error");
   }
+}
+
+function showKPI(id, value) {
+  const number = format(value);
+  const at = number.indexOf("e");
+  if (at === -1) {
+    $(id).textContent = number;
+    return;
+  }
+  const mantissa = document.createElement("span"), exponent = document.createElement("span");
+  mantissa.textContent = number.slice(0, at);
+  exponent.className = "kpi-exponent";
+  exponent.textContent = number.slice(at);
+  $(id).replaceChildren(mantissa, exponent);
 }
 
 function showMeasurement() {
   const roi = selection(), row = measurements.find(item => item.roi_id === selectedID);
   $("measurementLabel").textContent = roi?.label || "";
-  $("totalValue").textContent = format(row?.total_re);
-  $("avgValue").textContent = format(row?.avg_re);
+  $("measurementLabel").title = $("measurementLabel").textContent;
+  showKPI("totalValue", row?.total_re);
+  showKPI("avgValue", row?.avg_re);
   $("metrics").replaceChildren();
   const items = [
     ["面积", row && Number.isFinite(row.area_cm2) ? fixed(row.area_cm2, 2) + " cm²" : "—"], ["像素数", row?.pixel_count ?? "—"],
@@ -473,10 +634,12 @@ function showMeasurement() {
 function sidebar(updateFields = true) {
   const roi = selection();
   $("roiCount").textContent = allROIs().length + " 个";
-  $("roiList").replaceChildren();
+  roiList.replaceChildren();
   for (const [position, item] of allROIs().entries()) {
     const row = document.createElement("div");
     row.className = "roi-row" + (item.id === selectedID ? " active" : "");
+    row.dataset.roiId = item.id;
+    row.classList.toggle("highlighted", item.id === hoveredID);
     const button = document.createElement("button");
     button.className = "roi-choice";
     button.setAttribute("aria-pressed", item.id === selectedID);
@@ -503,20 +666,25 @@ function sidebar(updateFields = true) {
       selectedID = item.id;
       const keyboard = event.detail === 0;
       sidebar();
-      if (keyboard) $("roiList").children[position].firstElementChild.focus();
+      if (keyboard) roiList.children[position].firstElementChild.focus();
       paint();
     });
-    const remove = document.createElement("button");
-    remove.className = "row-delete";
-    remove.textContent = "×";
-    remove.setAttribute("aria-label", "删除 " + label.textContent);
-    remove.disabled = !!draft;
+    const actions = $("roiRowActions").content.cloneNode(true);
+    const copy = actions.querySelector(".row-copy"), remove = actions.querySelector(".row-delete");
+    for (const [control, name] of [[copy, "复制"], [remove, "删除"]]) {
+      const action = name + " " + label.textContent;
+      control.title = action;
+      control.setAttribute("aria-label", action);
+      control.disabled = !!draft;
+    }
+    copy.addEventListener("click", () => duplicateROI(item));
     remove.addEventListener("click", () => removeROI(item.id));
-    row.append(button, remove);
-    $("roiList").append(row);
+    row.append(button, actions);
+    roiList.append(row);
   }
   $("properties").hidden = !roi;
   $("noSelection").hidden = !!roi;
+  $("selectionKind").textContent = roi ? names[roi.shape] : "";
   $("remove").disabled = !roi || !!draft;
   if (roi && updateFields) {
     for (const key of fields) {
@@ -529,6 +697,16 @@ function sidebar(updateFields = true) {
   showMeasurement();
   buttons();
 }
+
+function highlightROI(id = "") {
+  if (id === hoveredID) return;
+  hoveredID = id;
+  for (const row of roiList.children) row.classList.toggle("highlighted", row.dataset.roiId === id);
+  paint();
+}
+
+roiList.addEventListener("pointerover", event => highlightROI(event.target.closest(".roi-row")?.dataset.roiId));
+roiList.addEventListener("pointerleave", () => highlightROI());
 
 function path(roi) {
   const g = roi.geometry_px;
@@ -551,11 +729,19 @@ function rotate(x, y, radians) {
   return [x * Math.cos(radians) - y * Math.sin(radians), x * Math.sin(radians) + y * Math.cos(radians)];
 }
 
+function roiCenter(roi) {
+  const g = roi.geometry_px;
+  if (roi.shape === "ellipse") return [g.cx, g.cy];
+  if (roi.shape === "rect") return [g.x + g.width / 2, g.y + g.height / 2];
+  const [sumX, sumY] = g.vertices.reduce(([sx, sy], [x, y]) => [sx + x, sy + y], [0, 0]);
+  return [sumX / g.vertices.length, sumY / g.vertices.length];
+}
+
 function handles(roi, px) {
   const g = roi.geometry_px;
   if (roi.shape === "polygon") return g.vertices.map(([x, y], vertex) => ({x, y, vertex}));
   const ellipse = roi.shape === "ellipse";
-  const cx = ellipse ? g.cx : g.x + g.width / 2, cy = ellipse ? g.cy : g.y + g.height / 2;
+  const [cx, cy] = roiCenter(roi);
   const rx = ellipse ? g.rx : g.width / 2, ry = ellipse ? g.ry : g.height / 2;
   const angle = (g.angle_deg || 0) * Math.PI / 180;
   const result = directions.map(([sx, sy]) => {
@@ -579,7 +765,8 @@ function positionCanvas() {
 function resetViewport(fit = true) {
   if (!data) return;
   fitted = fit;
-  const topInset = document.querySelector(".canvas-tools").offsetTop + 29;
+  const toolbar = document.querySelector(".canvas-tools");
+  const topInset = toolbar.offsetTop + toolbar.offsetHeight + 5;
   zoom = fit ? clamp(Math.min((stage.clientWidth - 28) / imageWidth,
     (stage.clientHeight - 2 * topInset) / imageHeight), .01, 6) : 1;
   offsetX = offsetY = 0;
@@ -604,6 +791,78 @@ stage.addEventListener("wheel", event => {
   positionCanvas();
 }, {passive: false});
 
+function drawROILabel(roi, points, frame, occupied, px) {
+  const xs = points.map(point => point.x), ys = points.map(point => point.y);
+  const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+  if (right < frame.left || left > frame.right || bottom < frame.top || top > frame.bottom) return;
+
+  const height = 20 * px, padding = 6 * px, gap = 8 * px;
+  ctx.font = "600 " + 11 * px + "px " + styles.fontFamily;
+  const width = Math.min(ctx.measureText(roi.label).width + 2 * padding, frame.right - frame.left, 184 * px);
+  if (width <= 2 * padding || frame.bottom - frame.top < height) return;
+
+  const candidates = [
+    [left, top - gap - height], [right - width, top - gap - height],
+    [left, bottom + gap], [right - width, bottom + gap],
+    [right + gap, top], [left - gap - width, top]
+  ];
+  for (const [anchorX, anchorY] of candidates) {
+    const x = clamp(anchorX, frame.left, frame.right - width);
+    const y = clamp(anchorY, frame.top, frame.bottom - height);
+    if (occupied.some(([l, t, r, b]) => x < r && x + width > l && y < b && y + height > t)) continue;
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, 5 * px);
+    ctx.fillStyle = "rgba(11,13,17,.82)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(244,246,249,.18)";
+    ctx.lineWidth = px;
+    ctx.stroke();
+    ctx.fillStyle = colors.bright;
+    ctx.textBaseline = "middle";
+    ctx.fillText(roi.label, x + padding, y + height / 2, width - 2 * padding);
+    occupied.push([x - px, y - px, x + width + px, y + height + px]);
+    return;
+  }
+}
+
+function drawROIHandles(points, [cx, cy], px) {
+  const last = points.at(-1);
+  if (last.rotation) {
+    const top = points[1];
+    ctx.beginPath();
+    ctx.moveTo(top.x, top.y);
+    ctx.lineTo(last.x, last.y);
+    ctx.lineWidth = 3 * px;
+    ctx.strokeStyle = colors.darkroom;
+    ctx.stroke();
+    ctx.lineWidth = px;
+    ctx.strokeStyle = "rgba(244,246,249,.72)";
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(cx - 5 * px, cy);
+  ctx.lineTo(cx + 5 * px, cy);
+  ctx.moveTo(cx, cy - 5 * px);
+  ctx.lineTo(cx, cy + 5 * px);
+  ctx.lineWidth = 2.5 * px;
+  ctx.strokeStyle = colors.darkroom;
+  ctx.stroke();
+  ctx.lineWidth = px;
+  ctx.strokeStyle = "rgba(244,246,249,.65)";
+  ctx.stroke();
+
+  ctx.strokeStyle = colors.darkroom;
+  ctx.fillStyle = colors.bright;
+  ctx.lineWidth = 1.5 * px;
+  for (const point of points) {
+    ctx.beginPath();
+    if (point.rotation) ctx.arc(point.x, point.y, 4.5 * px, 0, 2 * Math.PI);
+    else ctx.roundRect(point.x - 3.5 * px, point.y - 3.5 * px, 7 * px, 7 * px, px);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
 function paint() {
   if (!data || !Number.isFinite(imageLeft)) return;
   const dpi = window.devicePixelRatio || 1;
@@ -617,51 +876,53 @@ function paint() {
   if (picture) ctx.drawImage(picture, 0, 0);
   const px = cssPixel();
   const roi = selection();
-  for (const item of [...allROIs().filter(item => item !== roi), ...(roi ? [roi] : [])]) {
-    const g = item.geometry_px;
+  const ordered = [...allROIs().filter(item => item !== roi), ...(roi ? [roi] : [])];
+  const activePoints = roi && !draft ? handles(roi, px) : [];
+  const center = activePoints.length ? roiCenter(roi) : null;
+  for (const item of ordered) {
     path(item);
     const color = item === roi ? colors.amber : item.is_background ? colors.violet : colors.cyan;
     ctx.strokeStyle = color;
+    if (item.id === hoveredID) {
+      ctx.globalAlpha = .26;
+      ctx.lineWidth = 6 * px;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 6 * dpi;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
     ctx.lineWidth = (item === roi ? 2 : 1.3) * px;
     ctx.setLineDash(item.is_background ? [5 * px, 3 * px] : []);
     ctx.stroke();
     ctx.setLineDash([]);
-    if (!showLabels || !item.label) continue;
-    let anchor;
-    if (item.shape === "ellipse") anchor = [g.cx - g.rx, g.cy - g.ry];
-    else if (item.shape === "rect") anchor = [g.x, g.y];
-    else anchor = g.vertices.reduce((top, point) => point[1] < top[1] ? point : top);
-    ctx.font = "600 " + 11 * px + "px " + styles.fontFamily;
-    const width = Math.min(imageWidth, ctx.measureText(item.label).width + 8 * px);
-    const x = Math.max(0, Math.min(anchor[0], imageWidth - width));
-    const y = Math.max(13 * px, anchor[1] - 3 * px);
-    ctx.fillStyle = colors.darkroom + "e8";
-    ctx.fillRect(x, y - 13 * px, width, 15 * px);
-    ctx.fillStyle = color;
-    ctx.fillText(item.label, x + 4 * px, y - 2 * px, Math.max(1, width - 8 * px));
   }
-  if (roi && !draft) {
-    const points = handles(roi, px);
-    ctx.lineWidth = 1 * px;
-    ctx.strokeStyle = colors.darkroom;
-    ctx.fillStyle = colors.text;
-    if (roi.shape !== "polygon") {
-      const top = points[1], handle = points.at(-1);
-      ctx.beginPath();
-      ctx.moveTo(top.x, top.y);
-      ctx.lineTo(handle.x, handle.y);
-      ctx.strokeStyle = colors.text;
-      ctx.stroke();
-      ctx.strokeStyle = colors.darkroom;
+  if (showLabels) {
+    const frame = {
+      left: (7 - imageLeft) * px, right: (stage.clientWidth - 7 - imageLeft) * px,
+      top: (7 - imageTop) * px, bottom: (stage.clientHeight - 7 - imageTop) * px
+    };
+    const clearance = 7 * px;
+    const occupied = activePoints.map(({x, y}) => [x - clearance, y - clearance, x + clearance, y + clearance]);
+    if (center) {
+      const [x, y] = center;
+      occupied.push([x - clearance, y - clearance, x + clearance, y + clearance]);
+      const last = activePoints.at(-1);
+      if (last.rotation) {
+        const top = activePoints[1];
+        occupied.push([
+          Math.min(top.x, last.x) - px, Math.min(top.y, last.y) - px,
+          Math.max(top.x, last.x) + px, Math.max(top.y, last.y) + px
+        ]);
+      }
     }
-    for (const point of points) {
-      ctx.beginPath();
-      if (point.rotation) ctx.arc(point.x, point.y, 4.6 * px, 0, 2 * Math.PI);
-      else ctx.rect(point.x - 3.5 * px, point.y - 3.5 * px, 7 * px, 7 * px);
-      ctx.fill();
-      ctx.stroke();
+    for (const item of ordered.reverse()) {
+      if (!item.label) continue;
+      const points = item === roi && center ? activePoints : handles(item, px).filter(point => !point.rotation);
+      drawROILabel(item, points, frame, occupied, px);
     }
   }
+  if (center) drawROIHandles(activePoints, center, px);
   if (draft?.length) {
     ctx.beginPath();
     draft.forEach(([x, y], at) => at === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
@@ -684,6 +945,20 @@ function eventPoint(event) {
           (event.clientY - bounds.top - imageTop) / zoom];
 }
 
+function roiAtPoint(x, y) {
+  const roi = selection();
+  const candidates = roi ? [roi, ...allROIs().filter(item => item !== roi).reverse()] : [...allROIs()].reverse();
+  return candidates.find(item => {
+    path(item);
+    return ctx.isPointInPath(x, y, "evenodd");
+  });
+}
+
+function handleAtPoint(roi, x, y) {
+  const px = cssPixel();
+  return roi && handles(roi, px).find(point => Math.hypot(x - point.x, y - point.y) < 9 * px);
+}
+
 function addROI(shape, geometry) {
   const current = sequence();
   const roi = {
@@ -699,8 +974,7 @@ function addROI(shape, geometry) {
   refreshMeasurement();
 }
 
-function copyROI() {
-  const roi = selection();
+function copyROI(roi = selection()) {
   if (draft || !roi) return false;
   clipboard = {
     shape: roi.shape, geometry: structuredClone(roi.geometry_px), cmPerPx: grid().cm_per_px,
@@ -733,8 +1007,8 @@ function pasteROI() {
   addROI(shape, moveGeometry({shape}, geometry, target(centerX, imageWidth) - centerX, target(centerY, imageHeight) - centerY));
 }
 
-function duplicateROI() {
-  if (copyROI()) pasteROI();
+function duplicateROI(roi = selection()) {
+  if (copyROI(roi)) pasteROI();
 }
 
 function completePolygon() {
@@ -759,11 +1033,17 @@ function removeROI(id = selectedID) {
   const at = allROIs().findIndex(roi => roi.id === id);
   if (at < 0 || draft) return;
   allROIs().splice(at, 1);
+  if (id === hoveredID) hoveredID = "";
   if (id === selectedID) selectedID = allROIs()[Math.min(at, allROIs().length - 1)]?.id || "";
   changed();
   sidebar();
   paint();
   refreshMeasurement();
+}
+
+function showDragHUD(message = "") {
+  $("dragHud").textContent = message;
+  $("dragHud").hidden = !message;
 }
 
 stage.addEventListener("pointerdown", event => {
@@ -772,6 +1052,7 @@ stage.addEventListener("pointerdown", event => {
     event.preventDefault();
     pan = {x: event.clientX - offsetX, y: event.clientY - offsetY, pointer: event.pointerId};
     stage.setPointerCapture(event.pointerId);
+    highlightROI();
     updateCursor();
     return;
   }
@@ -787,15 +1068,11 @@ stage.addEventListener("pointerdown", event => {
     }
     return;
   }
-  let roi = selection(), handle = roi && handles(roi, px).find(point => Math.hypot(x - point.x, y - point.y) < 9 * px);
-  if (!handle) {
-    const candidates = roi ? [roi, ...allROIs().filter(item => item !== roi).reverse()] : [...allROIs()].reverse();
-    roi = candidates.find(item => {
-      path(item);
-      return ctx.isPointInPath(x, y, "evenodd");
-    });
-  }
+  let roi = selection();
+  const handle = handleAtPoint(roi, x, y);
+  if (!handle) roi = roiAtPoint(x, y);
   selectedID = roi?.id || "";
+  hoveredID = selectedID;
   sidebar();
   paint();
   if (!roi) return;
@@ -837,24 +1114,40 @@ stage.addEventListener("pointermove", event => {
   if (draft || (drag && event.pointerId !== drag.pointer)) return;
   const [x, y] = eventPoint(event);
   if (!drag) {
+    if (event.target !== canvas || spaceHeld) {
+      highlightROI();
+      updateCursor();
+      return;
+    }
     const roi = selection();
-    const handle = roi && handles(roi, cssPixel()).find(point => Math.hypot(x - point.x, y - point.y) < 8 * cssPixel());
-    updateCursor(handle ? (handle.rotation ? "crosshair" : "grab") : "");
+    const handle = handleAtPoint(roi, x, y);
+    const hovered = handle ? roi : roiAtPoint(x, y);
+    highlightROI(hovered?.id);
+    updateCursor(handle?.rotation ? "crosshair" : hovered ? "grab" : "");
     return;
   }
   const {roi, handle, original: g, startX, startY} = drag;
   const dx = x - startX, dy = y - startY;
   if (!drag.moved && Math.hypot(dx, dy) < 0.5 * cssPixel()) return;
   drag.moved = true;
-  if (!handle) roi.geometry_px = moveGeometry(roi, g, dx, dy);
-  else if (handle.rotation) {
-    const cx = g.cx ?? g.x + g.width / 2, cy = g.cy ?? g.y + g.height / 2;
+  if (!handle) {
+    roi.geometry_px = moveGeometry(roi, g, dx, dy);
+    showDragHUD("移动 Δx " + fixed(dx, 1) + " / Δy " + fixed(dy, 1) + " px");
+  } else if (handle.rotation) {
+    const [cx, cy] = roiCenter({shape: roi.shape, geometry_px: g});
     const delta = Math.atan2(y - cy, x - cx) - Math.atan2(startY - cy, startX - cx);
-    roi.geometry_px = {...g, angle_deg: ((g.angle_deg || 0) + delta * 180 / Math.PI + 540) % 360 - 180};
+    const angle = ((g.angle_deg || 0) + delta * 180 / Math.PI + 540) % 360 - 180;
+    roi.geometry_px = {...g, angle_deg: angle};
+    showDragHUD("旋转 " + fixed(angle, 1) + "°");
   } else if (handle.vertex !== undefined) {
     roi.geometry_px = {vertices: g.vertices.map(([vx, vy], at) => at === handle.vertex ? [vx + dx, vy + dy] : [vx, vy])};
+    const [vx, vy] = roi.geometry_px.vertices[handle.vertex];
+    showDragHUD("顶点 " + fixed(vx, 1) + ", " + fixed(vy, 1) + " px");
   } else {
     roi.geometry_px = resize(roi, g, handle, dx, dy);
+    const resized = roi.geometry_px;
+    const width = resized.width ?? resized.rx * 2, height = resized.height ?? resized.ry * 2;
+    showDragHUD("尺寸 " + fixed(width, 1) + " × " + fixed(height, 1) + " px");
   }
   paint();
 });
@@ -871,10 +1164,11 @@ stage.addEventListener("pointerup", event => {
     refreshMeasurement();
   }
   drag = null;
+  showDragHUD();
   updateCursor();
 });
 
-stage.addEventListener("pointercancel", event => {
+function cancelPointer(event) {
   if (pan?.pointer === event.pointerId) {
     pan = null;
     updateCursor();
@@ -882,9 +1176,13 @@ stage.addEventListener("pointercancel", event => {
   if (drag?.pointer !== event.pointerId) return;
   drag.roi.geometry_px = drag.original;
   drag = null;
+  showDragHUD();
   updateCursor();
   paint();
-});
+}
+stage.addEventListener("pointercancel", cancelPointer);
+stage.addEventListener("lostpointercapture", cancelPointer);
+stage.addEventListener("pointerleave", () => highlightROI());
 
 function applyDisplay(scale, resetDomain = true) {
   const current = sequence();
@@ -944,7 +1242,7 @@ for (const key of fields) {
 
 document.querySelectorAll("[data-add]").forEach(button => button.addEventListener("click", () => {
   const shape = button.dataset.add;
-  if (shape === "polygon") { draft = []; button.blur(); sidebar(); paint(); return; }
+  if (shape === "polygon") { draft = []; hoveredID = ""; button.blur(); sidebar(); paint(); return; }
   if (shape === "ellipse") addROI(shape, {cx: imageWidth / 2, cy: imageHeight / 2,
     rx: imageWidth * .095, ry: imageHeight * .12, angle_deg: 0});
   else addROI(shape, {x: imageWidth * .39, y: imageHeight * .38,
@@ -976,8 +1274,8 @@ $("previous").addEventListener("click", () => useSequence(index - 1));
 $("next").addEventListener("click", () => useSequence(index + 1));
 $("remove").addEventListener("click", () => removeROI());
 $("cancelPolygon").addEventListener("click", cancelPolygon);
-$("copyCanvas").addEventListener("click", duplicateROI);
-$("copySidebar").addEventListener("click", duplicateROI);
+$("copyCanvas").addEventListener("click", () => duplicateROI());
+$("copySidebar").addEventListener("click", () => duplicateROI());
 $("fitCanvas").addEventListener("click", () => resetViewport());
 $("actualSize").addEventListener("click", () => resetViewport(false));
 
@@ -989,10 +1287,37 @@ function toggleLabels() {
 
 $("toggleLabels").addEventListener("click", toggleLabels);
 
+function setShortcutPopover(open) {
+  shortcutPopover.hidden = !open;
+  shortcutHelp.setAttribute("aria-expanded", open);
+}
+
+shortcutHelp.addEventListener("click", () => setShortcutPopover(shortcutPopover.hidden));
+document.addEventListener("click", event => {
+  if (!shortcutPopover.hidden && !shortcutHelp.contains(event.target) && !shortcutPopover.contains(event.target)) {
+    setShortcutPopover(false);
+  }
+});
+
 window.addEventListener("keydown", event => {
-  if (!data || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
   const key = event.key.toLowerCase();
-  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+  if (key === "escape" && !shortcutPopover.hidden) {
+    event.preventDefault();
+    setShortcutPopover(false);
+    shortcutHelp.focus();
+    return;
+  }
+  const command = (event.ctrlKey || event.metaKey) && !event.altKey;
+  if (command && key === "s") {
+    event.preventDefault();
+    if (!event.repeat && !$("save").disabled) {
+      if (event.target === $("vmin") || event.target === $("vmax")) event.target.blur();
+      $("save").click();
+    }
+    return;
+  }
+  if (!data || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
+  if (command) {
     if (key === "c" && copyROI()) event.preventDefault();
     if (key === "v" && clipboard && !draft) { event.preventDefault(); pasteROI(); }
     return;
@@ -1038,13 +1363,13 @@ async function writeResult(recompute) {
     if (recompute) {
       note("正在重算并更新图表", "pending");
       const result = await api("/api/recompute", {});
-      note("已生成 " + result.path + " · " + result.rois + " 个 ROI", "success");
+      note("已生成 " + result.path + "（" + result.rois + " 个 ROI）", "success");
     } else {
       note("正在保存复核", "pending");
       const result = await api("/api/save", documentROIs);
       dirty = editCount !== editsAtStart;
       saved = true;
-      note(dirty ? "已保存此前版本 · 有未保存的修改" : "已保存 " + result.path, dirty ? "pending" : "success");
+      note(dirty ? "已保存此前版本，当前修改待保存" : "已保存 " + result.path, dirty ? "pending" : "success");
     }
   } catch (error) {
     note(error.message, "error");
@@ -1078,7 +1403,9 @@ async function start() {
     documentROIs = data.rois;
     saved = data.has_saved;
     data.sequences.forEach((current, at) => {
-      const label = [current.seq_id, current.timepoint, current.group].filter(Boolean).join(" · ");
+      const timepoint = current.timepoint ? " (" + current.timepoint + ")" : "";
+      const group = current.group ? " [" + current.group + "]" : "";
+      const label = current.seq_id + timepoint + group;
       $("sequence").add(new Option(label, at));
     });
     Object.keys(data.color_tables).forEach(name => $("colormap").add(new Option(name, name)));
@@ -1087,7 +1414,7 @@ async function start() {
     useSequence(0);
     note(saved ? "已加载复核版本" : "就绪");
   } catch (error) {
-    note("初始化失败 · " + error.message, "error");
+    note("初始化失败：" + error.message, "error");
   }
 }
 start();

@@ -153,6 +153,7 @@ def test_cli_and_all_editor_routes(live_batch, tmp_path):
             assert "text/html" in response.headers["Content-Type"]
             html = response.read().decode("utf-8")
             assert "ROI 复核" in html and "<canvas" in html and "pointermove" in html
+            assert "·" not in html
             assert "导出 Living Image 复核副本" in html
             for name in ("fitCanvas", "actualSize", "copyCanvas", "slideMin", "slideMax", "autoScale", "totalValue", "avgValue"):
                 assert f'id="{name}"' in html
@@ -271,6 +272,8 @@ def test_public_launchers_have_no_absolute_environment_path():
 
     for path in (PROJECT / "启动ROI微调器.bat", PROJECT / "src/ivisauto/_editor_launcher.bat"):
         assert not re.search(r"[a-zA-Z]:[/\\]", path.read_text(encoding="utf-8"))
+    template = (PROJECT / "src/ivisauto/_editor_launcher.bat").read_text(encoding="utf-8")
+    assert 'if exist "%ivisauto_config%" (' in template
 
 
 @pytest.mark.parametrize("quiet", [False, True])

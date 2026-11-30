@@ -65,7 +65,7 @@ pause
 exit /b 1
 
 :launch
-if defined ivisauto_config (
+if exist "%ivisauto_config%" (
     "%ivisauto_python%" -B -X utf8 -m ivisauto edit-rois --sample-sheet "%ivisauto_batch%\sample_sheet.csv" --output-dir "%ivisauto_batch%" --config "%ivisauto_config%"
 ) else (
     "%ivisauto_python%" -B -X utf8 -m ivisauto edit-rois --sample-sheet "%ivisauto_batch%\sample_sheet.csv" --output-dir "%ivisauto_batch%"
