@@ -231,15 +231,17 @@
   .roi-row:is(:hover, :focus-within, .highlighted) { background: var(--raised); }
   .roi-row.active { background: var(--amber-wash); box-shadow: inset 2px 0 var(--amber); }
   .roi-row.active:is(:hover, :focus-within, .highlighted) { background: rgba(245,158,11,.16); }
-  .roi-choice { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 4px 6px; border: 0; font-size: 13px; }
+  .roi-choice { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 4px 6px; border: 0; font-size: 13px; text-align: left; }
   .roi-choice, .roi-choice:hover:not(:disabled) { background: transparent; }
+  .roi-name { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
   .shape { width: 12px; height: 10px; flex: none; border: 1px solid currentColor; color: var(--cyan); }
   .shape.ellipse { border-radius: 50%; }
   .shape.polygon { width: 12px; height: 12px; transform: scale(.8) rotate(45deg); border-radius: 1px; }
   .shape.bg { color: var(--violet); border-style: dashed; }
   .active .shape { color: var(--amber); }
-  .roi-mouse { color: var(--muted); font-size: 12px; }
-  .roi-note { color: #c4b5fd; background: rgba(167,139,250,.12); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+  .roi-mouse { flex: none; margin-left: auto; text-align: right; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .roi-note { flex: none; color: #c4b5fd; background: rgba(167,139,250,.12); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+  .header-action { min-height: 26px; padding: 1px 7px; font-size: 12px; }
   .row-actions { display: flex; gap: 2px; opacity: 0; transition: opacity 150ms; }
   .roi-row:is(:hover, :focus-within) .row-actions { opacity: 1; }
   .row-actions button {
@@ -268,13 +270,20 @@
   #sceneQc { display: flex; flex-wrap: wrap; gap: 3px 8px; margin-top: 10px; color: var(--muted); font-size: 12px; }
   .nav-filter { flex: none; white-space: nowrap; color: var(--secondary); font-size: 12px; }
   .menu-anchor { position: relative; }
+  #exportMenuButton { gap: 4px; }
+  #exportMenuButton .chevron { transition: transform 150ms; }
+  #exportMenuButton[aria-expanded=true] .chevron { transform: rotate(180deg); }
   .export-menu {
-    position: absolute; top: calc(100% + 8px); right: 0; width: max-content; max-width: calc(100vw - 24px);
-    display: grid; gap: 3px; padding: 5px; border: 1px solid var(--line); border-radius: 8px;
+    position: absolute; top: calc(100% + 8px); right: 0; min-width: 244px; max-width: calc(100vw - 24px);
+    display: grid; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 9px;
     background: #1b1f27; box-shadow: 0 12px 28px rgba(0,0,0,.42);
   }
-  .export-menu button { justify-content: flex-start; background: transparent; border-color: transparent; padding: 0 10px; }
-  .export-menu button:last-child { border-top-color: var(--line); }
+  .export-menu button {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; line-height: 1.35;
+    background: transparent; border-color: transparent; padding: 7px 10px; text-align: left; white-space: normal;
+  }
+  .export-menu .menu-title { color: var(--text); font-size: 13px; font-weight: 500; }
+  .export-menu .menu-desc { color: var(--muted); font-size: 12px; }
   .statusbar {
     min-height: 35px; display: flex; align-items: center; gap: 8px; flex: none; padding: 3px 13px;
     border-top: 1px solid var(--line); background: var(--surface);
@@ -318,8 +327,7 @@
   .import-panel { display: grid; gap: 10px; }
   .picker-row { display: flex; gap: 5px; margin-top: 4px; }
   .picker-row input { flex: 1; }
-  .import-panel select, .output-input input { margin-top: 4px; }
-  .output-input summary { cursor: pointer; color: var(--secondary); }
+  .import-panel select { margin-top: 4px; }
   .dialog-note { color: var(--secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
   .dialog-note:empty { display: none; }
   .dialog-note[data-tone=error], .blockers { color: var(--error); }
@@ -436,13 +444,23 @@
     <button id="openImport" disabled>导入</button>
     <button id="save" class="primary" disabled>保存复核</button>
     <div id="exportControls" class="menu-anchor" hidden>
-      <button id="exportMenuButton" class="ghost" aria-controls="exportMenu" aria-expanded="false" disabled>导出 ▾</button>
+      <button id="exportMenuButton" class="ghost" aria-controls="exportMenu" aria-expanded="false" disabled>
+        导出
+        <svg class="icon chevron" width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="m3.5 5.25 3.5 3.5 3.5-3.5"/></svg>
+      </button>
       <div id="exportMenu" class="export-menu" aria-label="导出选项" hidden>
-        <button id="exportXlsx" disabled>导出 Excel (.xlsx)</button>
-        <button id="previewAll" disabled>预览全部 ROI 数值表</button>
-        <button id="exportLivingImage" disabled>导出 Living Image 复核副本</button>
-        <button id="recompute" disabled>生成终版组图与报表</button>
-        <button id="openOutput" disabled>打开输出文件夹</button>
+        <button id="exportXlsx" disabled>
+          <span class="menu-title">导出 Excel (.xlsx)</span>
+          <span class="menu-desc">按当前 ROI 秒级下载 5 表数值</span>
+        </button>
+        <button id="recompute" disabled>
+          <span class="menu-title">生成组图与终版报表</span>
+          <span class="menu-desc">输出共享色标拼图、统计图与归档</span>
+        </button>
+        <button id="exportLivingImage" disabled>
+          <span class="menu-title">导出 Living Image 复核副本</span>
+          <span class="menu-desc">生成供官方软件继续编辑的副本</span>
+        </button>
       </div>
     </div>
     <button id="shortcutHelp" class="ghost" aria-label="键盘快捷键" title="键盘快捷键" aria-controls="shortcutPopover" aria-expanded="false">?</button>
@@ -532,7 +550,13 @@
   </section>
   <aside aria-label="ROI 及定量">
     <section aria-labelledby="roiHeading">
-      <div class="section-head"><h2 id="roiHeading">ROI 管理</h2><span id="roiCount" class="badge"></span></div>
+      <div class="section-head">
+        <h2 id="roiHeading">ROI 管理</h2>
+        <div class="section-actions">
+          <span id="roiCount" class="badge numeric"></span>
+          <button id="resetSequence" class="ghost header-action" title="丢弃本图改动，恢复初始自动框选（可撤销）" disabled>恢复自动框选</button>
+        </div>
+      </div>
       <div class="add">
         <button data-add="ellipse" disabled>
           <svg class="icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="8" rx="6" ry="4.5"/></svg>椭圆
@@ -578,16 +602,23 @@
       </div>
     </section>
     <section aria-labelledby="batchHeading">
-      <div class="section-head"><h2 id="batchHeading">批量工具</h2></div>
+      <div class="section-head">
+        <h2 id="batchHeading">统一尺寸</h2>
+        <span id="syncReference" class="badge numeric"></span>
+      </div>
       <div class="batch-tools">
-        <button id="copyFrame" title="替换下一序列的整帧 ROI，标签沿用本帧，时间点使用下一序列" disabled>整帧复制到下一序列</button>
-        <button id="resetSequence" disabled>重置本帧为自动提议</button>
-        <button id="syncFrame" title="同步本帧同形状、同用途 ROI 的物理尺寸" disabled>同步本帧尺寸</button>
-        <button id="syncBatch" title="同步全批次同形状、同用途 ROI 的物理尺寸" disabled>同步全批次尺寸</button>
+        <button id="syncFrame" title="以当前选中 ROI 面积为基准，统一本图其余同类 ROI 大小，位置不变" disabled>本图同类等大</button>
+        <button id="syncBatch" title="以当前选中 ROI 物理面积为基准，统一全部图像同类 ROI 大小，位置不变" disabled>全批同类等大</button>
       </div>
     </section>
     <section aria-labelledby="measurementHeading">
-      <div class="section-head"><h2 id="measurementHeading">实时定量</h2><span id="measurementLabel" class="badge"></span></div>
+      <div class="section-head">
+        <h2 id="measurementHeading">实时定量</h2>
+        <div class="section-actions">
+          <span id="measurementLabel" class="badge"></span>
+          <button id="previewAll" class="ghost header-action" title="查看并筛选当前批次全部 ROI 数值" disabled>全表预览</button>
+        </div>
+      </div>
       <dl class="kpis">
         <div class="kpi"><dt id="totalLabel">总辐射效率</dt><dd id="totalValue" class="kpi-value">—</dd><dd id="totalUnit" class="kpi-unit"></dd></div>
         <div class="kpi"><dt id="avgLabel">平均辐射效率</dt><dd id="avgValue" class="kpi-value">—</dd><dd id="avgUnit" class="kpi-unit"></dd></div>
@@ -622,10 +653,6 @@
       </div>
       <label>分析预设<select id="preset"></select></label>
       <p id="presetDescription" class="hint"></p>
-      <details id="outputSettings" class="output-input">
-        <summary>指定新批次的输出目录</summary>
-        <input id="requestedOutput" type="text" spellcheck="false" aria-label="输出目录" placeholder="留空使用工作区 results">
-      </details>
       <div id="inspectionReport" class="inspection" hidden></div>
       <label id="skipErrorsControl" class="check warnings" hidden><input id="skipErrors" type="checkbox"> 跳过异常序列，只载入通过校验的序列</label>
     </div>
@@ -733,11 +760,10 @@ function buttons() {
   $("openImport").disabled = !data || editing;
   $("emptyImport").disabled = !data;
   for (const id of ["save", "exportMenuButton", "exportXlsx", "previewAll", "exportLivingImage",
-    "recompute", "openOutput", "openStatusOutput", "resetSequence"]) $(id).disabled = !ready;
+    "recompute", "openStatusOutput", "resetSequence"]) $(id).disabled = !ready;
   $("previewExport").disabled = !ready || !preview;
   $("undo").disabled = !ready || !undoStack.length;
   $("redo").disabled = !ready || !redoStack.length;
-  $("copyFrame").disabled = !ready || index + 1 >= data?.sequences.length || !allROIs().length;
   $("syncFrame").disabled = $("syncBatch").disabled = !ready || !roi;
   document.querySelectorAll("[data-add]").forEach(button => { button.disabled = !ready; });
   for (const id of ["copyCanvas", "copySidebar"]) $(id).disabled = !ready || !roi;
@@ -1085,12 +1111,14 @@ function sidebar(updateFields = true) {
     swatch.title = names[item.shape];
     const label = document.createElement("span");
     label.className = "roi-name";
-    label.textContent = item.label || item.id;
+    const displayName = (item.label || item.id).trim();
+    const mouseId = (item.mouse_id || "").trim();
+    label.textContent = displayName;
     button.append(swatch, label);
-    if (item.mouse_id) {
+    if (mouseId && mouseId !== displayName) {
       const mouse = document.createElement("span");
       mouse.className = "roi-mouse numeric";
-      mouse.textContent = item.mouse_id;
+      mouse.textContent = mouseId;
       button.append(mouse);
     }
     if (item.is_background) {
@@ -1123,6 +1151,7 @@ function sidebar(updateFields = true) {
   $("properties").hidden = !roi;
   $("noSelection").hidden = !!roi;
   $("selectionKind").textContent = roi ? names[roi.shape] : "";
+  $("syncReference").textContent = roi ? "基准 " + fixed(roiAreaCm2(roi)) + " cm²" : "";
   $("remove").disabled = !roi || !!draft;
   if (roi && updateFields) {
     for (const key of fields) {
@@ -1493,37 +1522,31 @@ function polygonArea(vertices) {
   }, 0)) / 2;
 }
 
+function roiAreaCm2(roi) {
+  const g = roi.geometry_px, cm = grid().cm_per_px;
+  const area = roi.shape === "polygon"
+    ? polygonArea(g.vertices)
+    : (g.width ?? g.rx * 2) * (g.height ?? g.ry * 2) * (roi.shape === "ellipse" ? Math.PI / 4 : 1);
+  return area * cm ** 2;
+}
+
 function sizeHUD(roi) {
   const g = roi.geometry_px, cm = grid().cm_per_px;
-  let width, height, area;
+  let width, height;
   if (roi.shape === "polygon") {
     const xs = g.vertices.map(([x]) => x), ys = g.vertices.map(([, y]) => y);
     width = Math.max(...xs) - Math.min(...xs);
     height = Math.max(...ys) - Math.min(...ys);
-    area = polygonArea(g.vertices);
   } else {
     width = g.width ?? g.rx * 2;
     height = g.height ?? g.ry * 2;
-    area = width * height * (roi.shape === "ellipse" ? Math.PI / 4 : 1);
   }
   return fixed(width, 1) + " × " + fixed(height, 1) + " px / " +
-    fixed(width * cm) + " × " + fixed(height * cm) + " cm / " + fixed(area * cm ** 2) + " cm²";
+    fixed(width * cm) + " × " + fixed(height * cm) + " cm / " + fixed(roiAreaCm2(roi)) + " cm²";
 }
 
 function markReviewed(roi) {
   if (roi.source !== "manual") roi.source = "reviewed";
-}
-
-function copyFrame() {
-  const next = index + 1, current = data.sequences[next], target = frameGrid(next);
-  const previous = captureHistory([next]);
-  target.rois = allROIs().map(roi => {
-    const copy = {...roi, geometry_px: convertGeometry(roi, grid(), target), timepoint: current.timepoint};
-    markReviewed(copy);
-    return copy;
-  });
-  recordEdit(previous);
-  useSequence(next, selectedID);
 }
 
 function matchingSize(source, target, ratio) {
@@ -1842,7 +1865,6 @@ $("qaOnly").addEventListener("change", () => {
 });
 $("undo").addEventListener("click", () => restoreHistory(undoStack, redoStack));
 $("redo").addEventListener("click", () => restoreHistory(redoStack, undoStack));
-$("copyFrame").addEventListener("click", copyFrame);
 $("syncFrame").addEventListener("click", () => syncSizes([index]));
 $("syncBatch").addEventListener("click", () => syncSizes(unfilteredIndices()));
 $("resetSequence").addEventListener("click", resetSequence);
@@ -2127,7 +2149,7 @@ function openPreview() {
 }
 
 for (const [id, action] of Object.entries({
-  exportXlsx, previewAll: openPreview, exportLivingImage, recompute: () => writeResult(true), openOutput
+  exportXlsx, exportLivingImage, recompute: () => writeResult(true)
 })) {
   $(id).addEventListener("click", () => {
     setExportMenu(false);
@@ -2135,6 +2157,7 @@ for (const [id, action] of Object.entries({
     action();
   });
 }
+$("previewAll").addEventListener("click", openPreview);
 $("save").addEventListener("click", () => writeResult(false));
 $("openStatusOutput").addEventListener("click", openOutput);
 $("closePreview").addEventListener("click", () => previewDialog.close());
@@ -2145,7 +2168,7 @@ document.querySelectorAll("[data-table]").forEach(button => {
 });
 
 function updateImportControls() {
-  for (const id of ["dataTab", "closeImport", "directoryPath", "browseData", "preset", "requestedOutput",
+  for (const id of ["dataTab", "closeImport", "directoryPath", "browseData", "preset",
     "skipErrors", "roiPath", "browseJSON", "browseROI"]) $(id).disabled = importBusy;
   $("roiTab").disabled = importBusy || !data?.loaded;
   $("inspectDirectory").disabled = importBusy || !$("directoryPath").value.trim();
@@ -2180,7 +2203,6 @@ function clearInspection() {
   inspection = null;
   $("inspectionReport").hidden = $("skipErrorsControl").hidden = true;
   $("skipErrors").checked = false;
-  $("outputSettings").hidden = false;
   dialogMessage("importMessage");
   updateImportControls();
 }
@@ -2191,8 +2213,7 @@ function showPresetDescription() {
 }
 
 function directoryRequest() {
-  return {path: $("directoryPath").value.trim(), preset: $("preset").value,
-    output_dir: $("requestedOutput").value.trim()};
+  return {path: $("directoryPath").value.trim(), preset: $("preset").value};
 }
 
 function showInspection(report) {
@@ -2236,7 +2257,6 @@ function showInspection(report) {
   }
   panel.hidden = false;
   $("skipErrorsControl").hidden = !report.can_skip_errors;
-  $("outputSettings").hidden = report.kind === "result_dir" && !$("requestedOutput").value.trim();
 }
 
 async function runImport(action) {
@@ -2284,7 +2304,7 @@ function loadDirectory() {
     });
     importDialog.close();
     showWorkspace(state);
-    $("directoryPath").value = $("requestedOutput").value = $("roiPath").value = "";
+    $("directoryPath").value = $("roiPath").value = "";
     clearInspection();
   });
 }
@@ -2314,7 +2334,7 @@ $("dataTab").parentElement.addEventListener("keydown", event => {
   setImportTab(importTab === "data" ? "roi" : "data");
   $(importTab === "data" ? "dataTab" : "roiTab").focus();
 });
-for (const id of ["directoryPath", "requestedOutput"]) $(id).addEventListener("input", clearInspection);
+$("directoryPath").addEventListener("input", clearInspection);
 $("roiPath").addEventListener("input", () => { dialogMessage("importMessage"); updateImportControls(); });
 $("preset").addEventListener("change", () => { clearInspection(); showPresetDescription(); });
 $("skipErrors").addEventListener("change", () => { showInspection(inspection); updateImportControls(); });
@@ -2324,7 +2344,7 @@ $("browseROI").addEventListener("click", () => browseImport("roiPath", "director
 $("inspectDirectory").addEventListener("click", () => runImport(checkDirectory));
 $("loadDirectory").addEventListener("click", loadDirectory);
 $("importROIs").addEventListener("click", importROIs);
-for (const [input, button] of [["directoryPath", "inspectDirectory"], ["requestedOutput", "inspectDirectory"], ["roiPath", "importROIs"]]) {
+for (const [input, button] of [["directoryPath", "inspectDirectory"], ["roiPath", "importROIs"]]) {
   $(input).addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); $(button).click(); }
   });

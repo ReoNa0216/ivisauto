@@ -625,12 +625,13 @@ def test_editor_html_is_self_contained_and_keeps_controls(editor_html):
         measurementHeading measurementLabel totalLabel totalValue totalUnit avgLabel avgValue avgUnit metrics sceneQc
     """.split()
     new_ids = """
-        emptyWorkspace emptyImport openImport importDialog dataTab roiTab directoryPath roiPath preset requestedOutput
+        emptyWorkspace emptyImport openImport importDialog dataTab roiTab directoryPath roiPath preset
         browseData browseJSON browseROI inspectDirectory inspectionReport skipErrors loadDirectory importROIs
-        undo redo copyFrame syncFrame syncBatch resetSequence qaOnly exportMenuButton exportXlsx previewAll
-        previewDialog previewTable previewFilter previewExport openOutput openStatusOutput
+        undo redo syncReference syncFrame syncBatch resetSequence qaOnly exportMenuButton exportXlsx previewAll
+        previewDialog previewTable previewFilter previewExport openStatusOutput
     """.split()
     assert set(original_ids + new_ids) <= set(page.ids)
+    assert "▾" not in editor_html and "<details" not in editor_html
 
 
 @pytest.mark.skipif(which("node") is None, reason="Node.js is needed for the inline editor syntax check")
