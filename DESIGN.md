@@ -72,8 +72,8 @@ ivisauto 为 IVIS 小动物活体及离体光学成像提供检查、预览、�
    - `plotting.py`：Living Image 风格 `YellowHot` / `ReverseRainbow` / `Inferno` 伪彩色叠加在 Gamma 校正白光图上（低于 `vmin` 透明）；输出单张 QA 预览图（左白光+ROI，右叠加+ROI+指标）、共享统一色标（shared `vmin`/`vmax` + 公共科学计数法 Colorbar）多面板拼图、活体时间曲线图、离体脏器分布图
    - `reporting.py`：提供可复用的 `build_summary_workbook` 与 `write_reports`，输出 5 工作表 Excel（`Sequence_Metadata`、`ROI_Measurements`、`Group_Timepoint_Summary`、`Organ_Summary`、`QA_Notes`）、`tables/roi_measurements.csv`、`rois.json`、`reporting_audit.json`
    - `web_editor.py` 与 `_editor.html`：零依赖本地网页 ROI 微调工作台（标准库 `http.server` + 内嵌单页 HTML5 Canvas 中文暗房 UI，无外部 CDN，支持无参数空启动与会话切换）：
-     - 54 px 顶栏（含序列复核/QC 标记与仅看异常过滤、撤销/重做、导入、保存复核与 3 项精简导出菜单）、光学暗房画布、64 px 双端滑块色标、独立滚动 ROI 检查器与统一尺寸面板、以及实时定量旁入口触发的导出前全表预览抽屉
-     - 交互与批量能力：空启动引导与原生目录选择/路径输入合规体检（支持跳过损坏序列与导入 `rois.json`/Living Image 副本）、50 步撤销/重做、椭圆/矩形/多边形绘制编辑、方向键微移（`Shift` 加速）、物理尺寸 `cm`/面积 `cm²` HUD、本图/全批同类等大（按物理面积同步）、恢复自动框选
+     - 54 px 顶栏（含序列已修改/QC 标记与仅看异常过滤、撤销/重做、导入、保存与 3 项精简导出菜单）、光学暗房画布、64 px 双端滑块色标、独立滚动 ROI 检查器与统一尺寸面板、以及实时定量旁入口触发的导出前全表预览抽屉
+     - 交互与批量能力：空启动引导与原生目录选择/路径输入合规体检（支持跳过损坏序列并保留原已存 ROI、导入 `rois.json`/Living Image 副本为无副作用草稿支持撤销与刷新回退）、50 步撤销/重做、导出前有改动自动先落盘 `reviewed_rois.json`、椭圆/矩形/多边形绘制编辑、方向键微移（`Shift` 加速）、物理尺寸 `cm`/面积 `cm²` HUD、本图/全批同类等大（按物理面积同步）、恢复自动框选
      - HTTP API（全部严格校验回环 `127.0.0.1`/`localhost` 与 `X-IVIS-Session` 会话令牌）：`GET /api/state`、`GET /api/render/<seq_id>`、`POST /api/browse-directory`、`POST /api/inspect-directory`、`POST /api/load-directory`、`POST /api/import-rois`、`POST /api/quantify`、`POST /api/quantify-all`、`POST /api/export-xlsx`（实时生成并流式下载 `.xlsx`，同步落盘到 `tables/roi_measurements_export.xlsx`）、`POST /api/reset-sequence`、`POST /api/open-output-dir`、`POST /api/save`、`POST /api/recompute`（未保存前仍返回 `400`，前端点击生成终版时自动先保存再重算）、`POST /api/export-living-image`
    - `cli.py`、`__main__.py` 与 `.bat` 启动器：完整实现 `list-assays`、`inspect`、`preview`、`run-auto`、`run-from-rois`、`edit-rois`（支持空启动、`--workspace-root`、`--initial-path` 与 `--rois` 兼容 Living Image 目录）；`启动ROI微调器.bat` 支持无结果时自动空启动及拖入原始采集目录预填体检
 4. **`skill/`（对标 `flow-cytometry/SKILL.md`）**：

@@ -449,19 +449,23 @@ def test_import_rois_accepts_json_and_living_image_copy_and_checks_ids(loaded_ed
     address, state, output = loaded_editor
     seq_id = state["sequences"][0]["seq_id"]
     http_json(address, "/api/save", state["rois"])
+    saved_state = http_json(address, "/api/state")
+    assert saved_state["has_saved"] and not any(item["modified"] for item in saved_state["sequences"])
     saved_path = output / "reviewed_rois.json"
     previous_save = saved_path.read_bytes()
     document = deepcopy(state["rois"])
     geometry = {"x": 11, "y": 55, "width": 10, "height": 10}
-    document["sequences"][seq_id]["rois"][0].update(label="复核 JSON", shape="rect", geometry_px=geometry)
+    document["sequences"][seq_id]["rois"][0].update(
+        label="复核 JSON", shape="rect", geometry_px=geometry, source="reviewed",
+    )
     roi_file = tmp_path / "复核 ROI.json"
     roi_file.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
     imported = http_json(address, "/api/import-rois", {"path": roi_file.name})
     row = imported["rois"]["sequences"][seq_id]["rois"][0]
     assert row["label"] == "复核 JSON" and row["geometry_px"] == geometry
     assert imported["session"] == state["session"] and not imported["has_saved"]
-    assert not any(item["reviewed"] for item in imported["sequences"])
-    assert http_json(address, "/api/state") == imported
+    assert [item["modified"] for item in imported["sequences"]] == [True, False, False]
+    assert http_json(address, "/api/state") == saved_state
     assert saved_path.read_bytes() == previous_save
 
     native = Path(http_json(address, "/api/export-living-image", imported["rois"])["path"])
@@ -473,6 +477,8 @@ def test_import_rois_accepts_json_and_living_image_copy_and_checks_ids(loaded_ed
     assert native_roi["label"] == "Living Image review" and native_roi["shape"] == "rect"
     assert native_roi["geometry_px"] == pytest.approx(geometry | {"angle_deg": 0})
     assert imported["session"] == state["session"] and not imported["has_saved"]
+    assert all(item["modified"] for item in imported["sequences"])
+    assert http_json(address, "/api/state") == saved_state
 
     document["sequences"]["wrong_SEQ"] = document["sequences"].pop(seq_id)
     roi_file.write_text(json.dumps(document), encoding="utf-8")
@@ -480,8 +486,44 @@ def test_import_rois_accepts_json_and_living_image_copy_and_checks_ids(loaded_ed
                      f"Missing: {seq_id}. Extra: wrong_SEQ.")
     assert_api_error(address, "/api/import-rois", {"path": str(native / seq_id)}, 400, "for PKI124_SEQ")
     assert_api_error(address, "/api/import-rois", {"path": str(tmp_path / "missing.json")}, 400, "请选择已存在的 ROI JSON")
-    assert http_json(address, "/api/state") == imported
+    assert http_json(address, "/api/state") == saved_state
     assert saved_path.read_bytes() == previous_save
+
+    http_json(address, "/api/save", imported["rois"])
+    committed = http_json(address, "/api/state")
+    assert committed["has_saved"]
+    assert committed["rois"]["sequences"][seq_id]["rois"][0]["label"] == "Living Image review"
+
+
+def test_skip_invalid_save_preserves_skipped_sequence_rois_and_allows_recompute(live_batch, tmp_path):
+    result = tmp_path / "batch_result"
+    cli("run-auto", "--ivis-dir", live_batch, "--output-dir", result)
+    reviewed_path = result / "reviewed_rois.json"
+    saved_doc = read_json(result / "rois.json")
+    saved_doc["sequences"]["PKI125_SEQ"]["rois"][0]["label"] = "保留的历史ROI"
+    saved_doc["sequences"]["PKI125_SEQ"]["rois"][0]["source"] = "reviewed"
+    reviewed_path.write_text(json.dumps(saved_doc, ensure_ascii=False), encoding="utf-8")
+
+    broken_lum = next((live_batch / "6h_in_vivo" / "PKI125_SEQ").rglob("luminescent.TIF"))
+    backup = broken_lum.read_bytes()
+    broken_lum.unlink()
+    try:
+        with editor("--workspace-root", tmp_path) as address:
+            loaded = http_json(address, "/api/load-directory", {"path": str(result), "skip_invalid": True})
+            assert loaded["session"]["skipped_seq_ids"] == ["PKI125_SEQ"]
+            assert [item["seq_id"] for item in loaded["sequences"]] == ["PKI123_SEQ", "PKI124_SEQ"]
+            active_doc = deepcopy(loaded["rois"])
+            active_doc["sequences"]["PKI123_SEQ"]["rois"][0]["label"] = "新改的123"
+            active_doc["sequences"]["PKI123_SEQ"]["rois"][0]["source"] = "reviewed"
+            http_json(address, "/api/save", active_doc)
+            persisted = read_json(reviewed_path)
+            assert list(persisted["sequences"]) == ["PKI123_SEQ", "PKI124_SEQ", "PKI125_SEQ"]
+            assert persisted["sequences"]["PKI123_SEQ"]["rois"][0]["label"] == "新改的123"
+            assert persisted["sequences"]["PKI125_SEQ"]["rois"][0]["label"] == "保留的历史ROI"
+            recomputed = http_json(address, "/api/recompute", {})
+            assert recomputed["sequences"] == 2
+    finally:
+        broken_lum.write_bytes(backup)
 
 
 def test_quantify_all_and_export_xlsx_use_live_rois_and_save_exact_download(loaded_editor):

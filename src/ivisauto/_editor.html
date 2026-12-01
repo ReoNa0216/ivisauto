@@ -442,7 +442,7 @@
       <button id="redo" class="ghost" title="重做（Ctrl+Y）" disabled>重做</button>
     </div>
     <button id="openImport" disabled>导入</button>
-    <button id="save" class="primary" disabled>保存复核</button>
+    <button id="save" class="primary" title="保存当前 ROI 与色标（Ctrl+S）" disabled>保存</button>
     <div id="exportControls" class="menu-anchor" hidden>
       <button id="exportMenuButton" class="ghost" aria-controls="exportMenu" aria-expanded="false" disabled>
         导出
@@ -481,7 +481,7 @@
       <dt><kbd>Alt+←</kbd> / <kbd>Alt+→</kbd></dt><dd>上一 / 下一序列</dd>
       <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>未选中 ROI 时切换序列</dd>
       <dt><kbd>Delete</kbd></dt><dd>删除 ROI</dd>
-      <dt><kbd>Ctrl+S</kbd></dt><dd>保存复核</dd>
+      <dt><kbd>Ctrl+S</kbd></dt><dd>保存</dd>
     </dl>
   </div>
 </header>
@@ -664,7 +664,7 @@
           <button id="browseJSON">选择 JSON</button><button id="browseROI">选择目录</button>
         </div>
       </div>
-      <p class="hint">导入后可撤销，点击保存复核写入当前批次。</p>
+      <p class="hint">导入后可撤销，点击保存写入当前批次。</p>
     </div>
     <p id="importMessage" class="dialog-note" role="status"></p>
   </div>
@@ -781,7 +781,7 @@ function captureHistory(indices = [index]) {
   };
 }
 
-function recordEdit(previous, indices = previous.frames.map(({at}) => at), group = "") {
+function recordEdit(previous, indices = previous.frames.map(({at}) => at), group = "", trackROI = true) {
   if (previous) {
     undoStack.push(previous);
     if (undoStack.length > historyLimit) undoStack.shift();
@@ -789,21 +789,21 @@ function recordEdit(previous, indices = previous.frames.map(({at}) => at), group
   redoStack.length = 0;
   editGroup = group;
   revision = ++nextRevision;
-  for (const at of indices) frameRevisions[at] = revision;
+  if (trackROI) for (const at of indices) frameRevisions[at] = revision;
   showEditStatus();
   syncNavigation();
   buttons();
 }
 
-function editFrames(indices, update, group) {
+function editFrames(indices, update, group, trackROI = true) {
   const previous = group && editGroup === group ? null : captureHistory(indices);
   update();
-  recordEdit(previous, indices, group);
+  recordEdit(previous, indices, group, trackROI);
 }
 
 function showEditStatus() {
   dirty = revision !== savedRevision;
-  note(dirty ? "有未保存的修改" : saved ? "复核已保存" : "就绪", dirty ? "pending" : "neutral");
+  note(dirty ? "有未保存的修改" : saved ? "已保存" : "就绪", dirty ? "pending" : "neutral");
 }
 
 function restoreHistory(from, to) {
@@ -874,7 +874,8 @@ function syncNavigation() {
   for (const at of visible) {
     const item = data.sequences[at];
     const parts = [item.seq_id, item.timepoint, item.group];
-    if (savedFrames[at] === frameRevisions[at]) parts.push("已复核");
+    const modified = frameRevisions[at] !== savedFrames[at] || frameGrid(at).rois.some(roi => roi.source !== "auto");
+    if (modified) parts.push("已修改");
     if (item.qa_flags.length) parts.push("QC 异常");
     dropdown.add(new Option(parts.filter(Boolean).join(" / "), at));
   }
@@ -1775,7 +1776,7 @@ function applyDisplay(scale, resetDomain = true, group) {
       data.sequences[at].display = scale;
       frameGrid(at).display = scale;
     }
-  }, group);
+  }, group, false);
   syncDisplay(resetDomain);
   ++renderRequest;
   clearTimeout(renderTimer);
@@ -1997,19 +1998,31 @@ async function runOutput(action, onError = error => note(error.message, "error")
   }
 }
 
+async function saveDocument() {
+  const savedResult = await api("/api/save", documentROIs);
+  savedRevision = revision;
+  savedFrames = [...frameRevisions];
+  saved = true;
+  dirty = false;
+  syncNavigation();
+  return savedResult;
+}
+
 function writeResult(recompute) {
   if (!$("vmax").reportValidity()) return;
   return runOutput(async () => {
-    note("正在保存复核", "pending");
-    const savedResult = await api("/api/save", documentROIs);
-    savedRevision = revision;
-    savedFrames = [...frameRevisions];
-    saved = true;
-    dirty = false;
-    syncNavigation();
-    note("已保存 " + savedResult.path, "success");
-    if (!recompute) return;
-    note("已保存复核，正在生成终版图表", "pending");
+    if (!recompute) {
+      note("正在保存", "pending");
+      const savedResult = await saveDocument();
+      note("已保存 " + savedResult.path, "success");
+      return;
+    }
+    if (dirty || !saved) {
+      note("正在保存并生成组图与终版报表", "pending");
+      await saveDocument();
+    } else {
+      note("正在生成组图与终版报表", "pending");
+    }
     const result = await api("/api/recompute", {});
     note("已生成 " + result.path + "（" + result.rois + " 个 ROI）", "success");
   });
@@ -2018,7 +2031,12 @@ function writeResult(recompute) {
 function exportLivingImage() {
   if (!$("vmax").reportValidity()) return;
   return runOutput(async () => {
-    note("正在导出 Living Image 复核副本", "pending");
+    if (dirty) {
+      note("正在保存并导出 Living Image 复核副本", "pending");
+      await saveDocument();
+    } else {
+      note("正在导出 Living Image 复核副本", "pending");
+    }
     const result = await api("/api/export-living-image", documentROIs);
     note("已导出 Living Image 复核副本（" + result.sequences + " 个序列）", "success");
     $("status").title = result.path;
@@ -2041,8 +2059,14 @@ function dialogMessage(id, message = "", tone = "neutral") {
 function exportXlsx() {
   if (!$("vmax").reportValidity()) return;
   return runOutput(async () => {
-    note("正在生成 Excel", "pending");
-    if (previewDialog.open) dialogMessage("previewMessage", "正在生成 Excel…");
+    if (dirty) {
+      note("正在保存并生成 Excel", "pending");
+      if (previewDialog.open) dialogMessage("previewMessage", "正在保存并生成 Excel…");
+      await saveDocument();
+    } else {
+      note("正在生成 Excel", "pending");
+      if (previewDialog.open) dialogMessage("previewMessage", "正在生成 Excel…");
+    }
     const response = await apiResponse("/api/export-xlsx", documentROIs);
     const filename = /filename="([^"]+)"/i.exec(response.headers.get("Content-Disposition"))?.[1] || "roi_measurements_export.xlsx";
     const link = document.createElement("a");
@@ -2319,7 +2343,7 @@ function importROIs() {
     importDialog.close();
     recordEdit(previous);
     useSequence(index, selectedID, true);
-    note("已导入 ROI，待保存复核", "pending");
+    note("已导入 ROI，点击保存写入当前批次", "pending");
   });
 }
 
@@ -2363,7 +2387,7 @@ function showWorkspace(state) {
   revision = nextRevision = savedRevision = 0;
   undoStack.length = redoStack.length = 0;
   frameRevisions = state.sequences.map(() => 0);
-  savedFrames = state.sequences.map(item => item.reviewed ? 0 : null);
+  savedFrames = state.sequences.map(() => 0);
   clipboard = preview = null;
   index = 0;
   $("qaOnly").checked = false;
@@ -2381,7 +2405,7 @@ function showWorkspace(state) {
   useSequence(0);
   const skipped = state.session.skipped_seq_ids.length;
   note(skipped ? "已载入 " + state.sequences.length + " 个序列，跳过 " + skipped + " 个异常序列" :
-    saved ? "已载入复核版本" : "已载入 " + state.sequences.length + " 个序列", "success");
+    saved ? "已载入上次保存的 ROI" : "已载入 " + state.sequences.length + " 个序列", "success");
 }
 
 async function start() {

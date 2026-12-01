@@ -124,6 +124,7 @@ class DirectoryInspection:
     config_path: Path | None = None
     config: AssayConfig | None = None
     rois: dict[str, ROISet] | None = None
+    preserved_rois: dict[str, ROISet] = field(default_factory=dict)
     has_saved: bool = False
 
 
@@ -210,9 +211,11 @@ def inspect_directory(body: dict, workspace_root: Path, config_path: Path | None
             # A saved result can still include ROI grids from sequences explicitly skipped at re-open.
             failed_ids = {item["seq_id"] for item in errors}
             filtered = {key: value for key, value in document.items() if key not in failed_ids}
+            preserved = {key: value for key, value in document.items() if key in failed_ids}
             validate_document(inspection.frames, filtered)
             display_by_channel(inspection.frames, filtered, inspection.config)
             inspection.rois = filtered
+            inspection.preserved_rois = preserved
             inspection.has_saved = existing.name == "reviewed_rois.json" and filtered.keys() == document.keys()
         except (OSError, ValueError) as exc:
             blockers.append(f"{existing.name} 体检失败：{exc}")
@@ -222,13 +225,15 @@ def inspect_directory(body: dict, workspace_root: Path, config_path: Path | None
 
 class Editor:
     def __init__(self, frames: list[Frame], config: AssayConfig, output_dir: Path, inputs: list[Sequence],
-                 rois: dict[str, ROISet] | None = None, *, has_saved: bool = False):
+                 rois: dict[str, ROISet] | None = None, *, has_saved: bool = False,
+                 preserved_rois: dict[str, ROISet] | None = None):
         self.frames = {frame.sequence.seq_id: frame for frame in frames}
         self.inputs = inputs
         self.config = config
         self.output_dir = ensure_output_outside_inputs(output_dir, inputs)
         self.session_id = uuid4().hex
         self.rois, self.hints = automatic_rois(frames, config) if rois is None else (rois, {})
+        self.preserved_rois = dict(preserved_rois or {})
         self.has_saved = has_saved
         self.scales = display_by_channel(frames, self.rois, config)
         self.auto_scales = display_by_channel(frames, {}, config)
@@ -239,22 +244,28 @@ class Editor:
             raise ValueError("Choose a path inside the current output directory.")
         return candidate
 
-    def state(self) -> dict:
+    def state(
+        self, rois: dict[str, ROISet] | None = None, scales: dict | None = None, *, has_saved: bool | None = None,
+    ) -> dict:
+        active_rois = self.rois if rois is None else rois
+        active_scales = self.scales if scales is None else scales
+        saved_flag = self.has_saved if has_saved is None else has_saved
         sequences = []
         for seq_id, frame in self.frames.items():
             image = frame.calibrated
             labels = frame.sequence.labels
-            _, notes = self.frame_report(frame, self.rois[seq_id])
+            _, notes = self.frame_report(frame, active_rois[seq_id])
             sequences.append({
                 "seq_id": seq_id, "timepoint": labels.timepoint, "group": labels.group, "organ": labels.organ,
                 "quantity": image.quantity, "unit": image.unit, "total_unit": image.total_unit,
-                "channel": list(self.scales).index(image.channel), "channel_values": image.channel[1:],
+                "channel": list(active_scales).index(image.channel), "channel_values": image.channel[1:],
                 "qc": image.qc, "is_repeat": labels.is_repeat, "repeat_note": labels.repeat_note,
-                "display": vars(self.scales[image.channel]), "auto_display": vars(self.auto_scales[image.channel]),
-                "reviewed": self.has_saved, "qa_flags": self.qa_flags(notes),
+                "display": vars(active_scales[image.channel]), "auto_display": vars(self.auto_scales[image.channel]),
+                "modified": any(roi.source != "auto" for roi in active_rois[seq_id].rois),
+                "qa_flags": self.qa_flags(notes),
             })
         return {
-            "loaded": True, "sequences": sequences, "rois": encode_rois(self.rois), "has_saved": self.has_saved,
+            "loaded": True, "sequences": sequences, "rois": encode_rois(active_rois), "has_saved": saved_flag,
             "session": {
                 "id": self.session_id, "output_dir": str(self.output_dir), "assay": self.config.assay,
                 "mode": self.config.mode,
@@ -318,7 +329,9 @@ class Editor:
         scales = display_by_channel(frames, document, self.config)
         path = self.output_path("reviewed_rois.json")
         path.parent.mkdir(parents=True, exist_ok=True)
-        save_rois(path, document)
+        combined = {**self.preserved_rois, **document}
+        ordered = {item.seq_id: combined[item.seq_id] for item in self.inputs if item.seq_id in combined}
+        save_rois(path, {**ordered, **combined})
         self.hints = {key: hints for key, hints in self.hints.items() if document[key].rois == self.rois[key].rois}
         self.rois, self.scales = document, scales
         self.has_saved = True
@@ -328,8 +341,9 @@ class Editor:
         if not self.has_saved:
             raise ValueError("Save the reviewed ROIs before recomputing.")
         document = load_rois(self.output_path("reviewed_rois.json"))
+        active = {seq_id: document[seq_id] for seq_id in self.frames if seq_id in document}
         output = self.output_path("reviewed_run")
-        audit = run_analysis(list(self.frames.values()), self.config, output, document)
+        audit = run_analysis(list(self.frames.values()), self.config, output, active)
         return {"path": "reviewed_run/", "sequences": audit["n_sequences"], "rois": audit["n_rois"]}
 
     def export_living_image(self, body: dict) -> dict:
@@ -422,7 +436,8 @@ class Workspace:
             raise ValueError("\n".join(reasons))
         output = Path(report["output_dir"])
         editor = Editor(inspection.frames, inspection.config, output, inspection.inputs,
-                        inspection.rois, has_saved=inspection.has_saved)
+                        inspection.rois, has_saved=inspection.has_saved,
+                        preserved_rois=inspection.preserved_rois)
         state = editor.state()
         if report["kind"] == "raw_ivis_dir":
             initialize_review_batch(output, inspection.inputs, inspection.frames, editor.rois,
@@ -439,9 +454,7 @@ class Workspace:
         document = load_reviewed_rois(path, frames)
         validate_document(frames, document)
         scales = display_by_channel(frames, document, editor.config)
-        editor.rois, editor.scales, editor.hints = document, scales, {}
-        editor.has_saved = False
-        return self.state()
+        return {**self.state_fields(), **editor.state(document, scales, has_saved=False)}
 
     def require_editor(self) -> Editor:
         if self.editor is None:
