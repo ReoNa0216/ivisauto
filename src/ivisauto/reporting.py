@@ -181,6 +181,21 @@ def _excel_sheet(workbook: Workbook, name: str, keys: tuple, rows: list[dict]) -
     sheet.auto_filter.ref = sheet.dimensions
 
 
+def build_summary_workbook(
+    metadata: list[dict], measurements: list[dict], group_summary: list[dict],
+    organ_summary: list[dict], notes: list[dict],
+) -> Workbook:
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+    _excel_sheet(workbook, "Sequence_Metadata", METADATA_FIELDS, metadata)
+    _excel_sheet(workbook, "ROI_Measurements", MEASUREMENT_FIELDS, measurements)
+    summary_keys = (*CHANNEL_FIELDS, "group", "timepoint")
+    _excel_sheet(workbook, "Group_Timepoint_Summary", (*summary_keys, *SUMMARY_METRICS), group_summary)
+    _excel_sheet(workbook, "Organ_Summary", (*summary_keys, "organ", *SUMMARY_METRICS), organ_summary)
+    _excel_sheet(workbook, "QA_Notes", QA_FIELDS, notes)
+    return workbook
+
+
 def write_reports(
     output_dir: Path, metadata: list[dict], measurements: list[dict], group_summary: list[dict],
     organ_summary: list[dict], notes: list[dict], rois: dict[str, ROISet], audit: dict,
@@ -191,14 +206,6 @@ def write_reports(
         writer = csv.DictWriter(handle, MEASUREMENT_FIELDS)
         writer.writeheader()
         writer.writerows(measurements)
-    workbook = Workbook()
-    workbook.remove(workbook.active)
-    _excel_sheet(workbook, "Sequence_Metadata", METADATA_FIELDS, metadata)
-    _excel_sheet(workbook, "ROI_Measurements", MEASUREMENT_FIELDS, measurements)
-    summary_keys = (*CHANNEL_FIELDS, "group", "timepoint")
-    _excel_sheet(workbook, "Group_Timepoint_Summary", (*summary_keys, *SUMMARY_METRICS), group_summary)
-    _excel_sheet(workbook, "Organ_Summary", (*summary_keys, "organ", *SUMMARY_METRICS), organ_summary)
-    _excel_sheet(workbook, "QA_Notes", QA_FIELDS, notes)
-    workbook.save(directory / "summary.xlsx")
+    build_summary_workbook(metadata, measurements, group_summary, organ_summary, notes).save(directory / "summary.xlsx")
     save_rois(output_dir / "rois.json", rois)
     write_json(output_dir / "reporting_audit.json", audit)

@@ -6,14 +6,41 @@ set "ivisauto_generated_python="
 set "ivisauto_config="
 rem IVISAUTO_GENERATED_DEFAULTS
 
+if not defined ivisauto_workspace set "ivisauto_workspace=%CD%"
 set "ivisauto_batch=%~dp0."
-if not "%~1"=="" set "ivisauto_batch=%~f1\."
+set "ivisauto_empty="
+set "ivisauto_initial="
+if /i "%~1"=="--empty" (
+    set "ivisauto_empty=1"
+    shift
+    goto options
+)
+if not "%~1"=="" (
+    set "ivisauto_batch=%~f1\."
+    shift
+)
+
+:options
+if /i "%~1"=="--workspace-root" (
+    set "ivisauto_workspace=%~f2"
+    shift
+    shift
+    goto options
+)
+if /i "%~1"=="--initial-path" (
+    set "ivisauto_initial=%~f2"
+    shift
+    shift
+    goto options
+)
+if defined ivisauto_empty goto find_python
 if not exist "%ivisauto_batch%\sample_sheet.csv" (
     echo 结果目录缺少 sample_sheet.csv。
     pause
     exit /b 1
 )
 
+:find_python
 set "ivisauto_candidate=%IVISAUTO_PYTHON%"
 call :probe
 if defined ivisauto_python goto launch
@@ -65,17 +92,32 @@ pause
 exit /b 1
 
 :launch
+for %%P in ("%ivisauto_python%") do set "PATH=%%~dpP;%%~dpPLibrary\bin;%%~dpPScripts;%PATH%"
+if defined ivisauto_empty goto launch_empty
 if exist "%ivisauto_config%" (
-    "%ivisauto_python%" -B -X utf8 -m ivisauto edit-rois --sample-sheet "%ivisauto_batch%\sample_sheet.csv" --output-dir "%ivisauto_batch%" --config "%ivisauto_config%"
+    "%ivisauto_python%" -B -X utf8 -m ivisauto edit-rois --sample-sheet "%ivisauto_batch%\sample_sheet.csv" --output-dir "%ivisauto_batch%" --config "%ivisauto_config%" --workspace-root "%ivisauto_workspace%\."
 ) else (
-    "%ivisauto_python%" -B -X utf8 -m ivisauto edit-rois --sample-sheet "%ivisauto_batch%\sample_sheet.csv" --output-dir "%ivisauto_batch%"
+    "%ivisauto_python%" -B -X utf8 -m ivisauto edit-rois --sample-sheet "%ivisauto_batch%\sample_sheet.csv" --output-dir "%ivisauto_batch%" --workspace-root "%ivisauto_workspace%\."
 )
+goto finish
+
+:launch_empty
+if defined ivisauto_initial (
+    "%ivisauto_python%" -B -X utf8 -m ivisauto edit-rois --workspace-root "%ivisauto_workspace%\." --initial-path "%ivisauto_initial%\."
+) else (
+    "%ivisauto_python%" -B -X utf8 -m ivisauto edit-rois --workspace-root "%ivisauto_workspace%\."
+)
+
+:finish
 if errorlevel 1 (pause & exit /b 1)
 exit /b 0
 
 :probe
 if not defined ivisauto_candidate exit /b
 if not exist "%ivisauto_candidate%" exit /b
+setlocal
+for %%P in ("%ivisauto_candidate%") do set "PATH=%%~dpP;%%~dpPLibrary\bin;%%~dpPScripts;%PATH%"
 "%ivisauto_candidate%" -B -c "import ivisauto, numpy, PIL" >nul 2>&1
-if not errorlevel 1 set "ivisauto_python=%ivisauto_candidate%"
+if errorlevel 1 (endlocal & exit /b 0)
+endlocal & set "ivisauto_python=%ivisauto_candidate%"
 exit /b

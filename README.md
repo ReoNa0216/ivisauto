@@ -69,46 +69,52 @@ python -m ivisauto run-auto --sample-sheet results/check/sample_sheet.csv --pres
 
 ---
 
-## 三、Windows `.bat` 一键启动器使用说明
+## 三、Windows `.bat` 一键启动器与网页导入/导出工作台
 
-分析完成后，Windows 用户**无需再敲任何命令行**，直接用 `.bat` 即可在浏览器中打开 ROI 微调工作台：
+Windows 用户**无需敲任何命令行**，安装依赖后即可直接双击 `.bat` 在浏览器中导入原始 IVIS 数据、微调 ROI 并一键导出 Excel：
 
 ### 3 种打开方式
 
-1. **双击根目录 `启动ROI微调器.bat`（打开最新一批结果）**
+1. **双击根目录 `启动ROI微调器.bat`（开箱即用 / 打开最新批次）**
    - 直接双击仓库根目录下的 **`启动ROI微调器.bat`**。
-   - 脚本会自动搜索仓库 `results/` 目录下**最近一次生成**的含 `sample_sheet.csv` 的分析目录，并在默认浏览器弹出工作台。
-   - *首次下拉仓库提示*：新克隆的仓库默认没有 `results/`，需先运行一次 `preview` 或 `run-auto` 生成分析结果，再双击即可打开。
-2. **拖拽指定批次文件夹到 `启动ROI微调器.bat`（打开任意历史批次）**
-   - 如果 `results/`（或电脑其他位置）有多个批次结果，直接用鼠标把**包含 `sample_sheet.csv` 的那个结果文件夹**拖到 **`启动ROI微调器.bat`** 图标上松手，就会直接打开该批次。
+   - 若仓库 `results/` 已有分析批次，自动打开最近一次生成的含 `sample_sheet.csv` 的目录；**若刚克隆仓库尚无 `results/`，会自动以空工作台启动**，在浏览器里点 **导入数据目录** 即可通过系统文件夹弹窗（或手动粘贴路径）选择原始 IVIS 目录，经自动合规体检后一键初始化并进入微调（默认输出到 `results/<目录名_时间戳>`，**绝不写入原始数据目录**）。
+2. **拖拽任意文件夹到 `启动ROI微调器.bat`（历史批次或原始采集目录均可）**
+   - 拖入含 `sample_sheet.csv` 的结果目录：直接打开继续微调；
+   - 拖入原始 IVIS 采集目录（含 `*_SEQ`）：自动弹出导入弹窗并立即预填体检，确认后直接开始微调。
 3. **直接双击结果目录内的 `打开ROI微调器.bat`（随目录即点即开）**
-   - 每次执行 `preview` 或 `run-auto` 时，程序都会在对应的输出文件夹里自动生成一个 **`打开ROI微调器.bat`**（例如 `results/auto/打开ROI微调器.bat`）。
-   - 直接双击它即可打开当前文件夹对应的批次；即使把整个结果文件夹复制到别的路径，只要本机环境装有 `ivisauto`，照样可以直接双击打开。
+   - 每次执行 `preview`、`run-auto` 或在工作台导入原始目录初始化批次时，输出文件夹内都会自动生成 **`打开ROI微调器.bat`**，随时双击即可重新打开该批次。
 
 ### 找不到 Python / 多 Conda 环境排查
 
-- 启动器会自动按顺序探测：环境变量 `IVISAUTO_PYTHON` → 生成该批次时记录的 Python → 系统 `PATH` → 当前激活的 Conda/venv → `conda` 所在盘符及常见目录（`miniconda3` / `anaconda3` / `miniforge3` / `mambaforge` 及其 `envs/*`）。
-- 如果你的 Python 装在非常规路径，只需在系统环境变量（或命令行）中将 `IVISAUTO_PYTHON` 设为对应环境的 `python.exe` 绝对路径，再双击 `.bat` 即可。
+- 启动器会自动按顺序探测：环境变量 `IVISAUTO_PYTHON` → 生成该批次时记录的 Python → 系统 `PATH` → 当前激活的 Conda/venv → `conda` 所在盘符及常见目录（`miniconda3` / `anaconda3` / `miniforge3` / `mambaforge` 及其 `envs/*`），并自动前置所选 Conda 环境的 `Library\bin` 与 `Scripts` 防止 Windows DLL 冲突。
+- 如果你的 Python 装在非常规路径，只需在系统环境变量中将 `IVISAUTO_PYTHON` 设为对应环境的 `python.exe` 绝对路径，再双击 `.bat` 即可。
 - 如果通过根目录 `启动ROI微调器.bat` 运行，即使尚未执行 `pip install -e .`，只要所选 Python 已装好依赖包，脚本也会自动挂接仓库 `src/` 运行。
-- **macOS / Linux 启动方式**：
+- **macOS / Linux 启动方式**（支持空启动或在命令中直接指定批次）：
   ```sh
+  # 空工作台启动，在浏览器内选目录导入
+  python -m ivisauto edit-rois
+
+  # 或直接打开已有结果批次
   python -m ivisauto edit-rois --sample-sheet results/auto/sample_sheet.csv --output-dir results/auto
   ```
 
-### 工作台常用操作与快捷键
+### 工作台核心能力与快捷键
 
-- **视图与画布**：滚轮缩放、`空格` 或鼠标中键拖动画布平移、`0` 适应画布、`原始像素` 1:1 查看、`L` 切换标签显示；点击顶栏 `?` 可随时查看快捷键清单。
-- **ROI 精修**：右侧新建椭圆 / 矩形 / 多边形；画布上拖动移动、拖边角缩放、拖顶部圆点旋转；`Ctrl+C` / `Ctrl+V` 或点击 **复制等大** 可生成完全同尺寸 ROI；`Delete` 删除选中 ROI。
-- **共享色标与即时定量**：底部双端滑块和科学计数输入框实时联动同通道所有序列的 `vmin / vmax` 与伪彩色表；右侧实时显示总/平均辐射效率、面积（`cm²`）、像素数、扣背景信号及信背比（`SBR`）。
-- **保存与重算**：按 `Ctrl+S` 或点 **保存复核** 写入 `reviewed_rois.json`，再点 **重算终版** 自动生成带最终组图与 Excel 报表的 `reviewed_run/`。
+- **目录导入与合规体检**：顶栏点击 **导入** 可随时切换原始采集目录/历史结果目录（自动识别目录类型与预设、检查缺失文件/定标异常/QC 预警/防覆写边界，并支持勾选跳过损坏序列），或向当前批次导入 `reviewed_rois.json` / Living Image 4.8.4 复核副本目录。
+- **一键导出 Excel（`.xlsx`）与全表预览**：顶栏 **导出** 菜单提供：
+  - **导出 Excel (.xlsx)**：按当前界面所有序列的最新 ROI 秒级实时定量并直接下载 5 工作表报表（`Sequence_Metadata`、`ROI_Measurements`、`Group_Timepoint_Summary`、`Organ_Summary`、`QA_Notes`），同时留档到 `<输出目录>/tables/roi_measurements_export.xlsx`；
+  - **预览全部 ROI 数值表**：导出前先在抽屉内浏览全表数值、按 `全部 / 仅样本 / 缺标签或异常` 筛选，点击任意行直接跳到对应序列并选中该 ROI；
+  - **导出 Living Image 复核副本**、**生成终版组图与报表**（若有未保存改动会自动先保存再重算 `reviewed_run/`）及 **打开输出文件夹**。
+- **撤销重做与批量提效**：支持 50 步 `Ctrl+Z` / `Ctrl+Y` 撤销重做；序列切换栏带已复核与 QC 异常标记并支持 **仅看异常** 过滤；右侧 **批量工具** 支持整帧复制到下一序列（按物理 `cm/px` 换算）、将选中椭圆/矩形的物理尺寸同步到本帧或全批次同类 ROI、以及重置本帧为自动提议。
+- **视图、画布与快捷键**：滚轮缩放、`空格` 或中键平移、`0` 适应画布、`原始像素` 1:1 查看、`L` 切换标签；选中 ROI 时方向键 `1 px` 微移（`Shift+方向键` 步进 `5 px`），拖动缩放 HUD 同步显示像素、物理尺寸（`cm`）与面积（`cm²`）；`[` / `]`、`PageUp` / `PageDown` 或 `Alt+←/→` 切换序列；`Ctrl+C` / `Ctrl+V` 等大复制、`Delete` 删除、`Ctrl+S` 保存复核；点击顶栏 `?` 可随时查看完整快捷键表。
 
 ---
 
 ## 四、与 Living Image 4.8.4 双向互通
 
-1. 在工作台顶栏点击 **导出 Living Image**（或批量运行时传 `--export-living-image`），程序会在 `<结果目录>/living_image_copy/` 生成独立副本（绝不改动原始采集目录）。
+1. 在工作台顶栏 **导出 → 导出 Living Image 复核副本**（或批量运行时传 `--export-living-image`），程序会在 `<结果目录>/living_image_copy/` 生成独立副本（绝不改动原始采集目录）。
 2. 用官方 **Living Image 4.8.4** 打开该副本中的序列即可继续微调椭圆、矩形 ROI 与色标并保存。
-3. 把改好的副本目录传回 `ivisauto` 即可按官方微调后的边界自动重算全套组图与报表（多边形 ROI 通过 `reviewed_rois.json` 重算）：
+3. 可直接在工作台 **导入 → 导入 ROI** 选择该副本目录继续网页复核，或通过命令行直接按官方微调后的边界重算全套组图与报表（多边形 ROI 通过 `reviewed_rois.json` 重算）：
 
 ```powershell
 python -m ivisauto run-from-rois --sample-sheet results/auto/sample_sheet.csv --preset in_vivo_fluorescence_dir --rois results/auto/living_image_copy --output-dir results/reviewed

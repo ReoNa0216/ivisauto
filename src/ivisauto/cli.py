@@ -9,8 +9,8 @@ from pathlib import Path
 from .config import ASSAYS, load_config, preset_path
 
 
-def _input_options(parser: argparse.ArgumentParser) -> None:
-    sources = parser.add_mutually_exclusive_group(required=True)
+def _input_options(parser: argparse.ArgumentParser, *, required: bool = True) -> None:
+    sources = parser.add_mutually_exclusive_group(required=required)
     sources.add_argument("--ivis-dir", "--data-dir", type=Path, help="IVIS batch or *_SEQ directory")
     sources.add_argument("--sample-sheet", type=Path, help="CSV with sequence paths and labels")
     setting = parser.add_mutually_exclusive_group()
@@ -44,9 +44,11 @@ def parser() -> argparse.ArgumentParser:
     reviewed.add_argument("--rois", type=Path, required=True, help="ROI JSON or a Living Image review copy")
 
     editor = commands.add_parser("edit-rois", help="Launch the local browser ROI editor")
-    _input_options(editor)
-    editor.add_argument("--output-dir", type=Path, required=True)
-    editor.add_argument("--rois", type=Path, help="Start from this ROI document")
+    _input_options(editor, required=False)
+    editor.add_argument("--output-dir", type=Path, help="Output directory for a preloaded batch")
+    editor.add_argument("--rois", type=Path, help="Start from ROI JSON or a Living Image review copy")
+    editor.add_argument("--workspace-root", type=Path, help="Workspace for new batches (default: current directory)")
+    editor.add_argument("--initial-path", type=Path, help="Prefill the import check when starting empty")
     editor.add_argument("--port", type=int, default=0, help="Loopback port (default: assign a free port)")
     editor.add_argument("--no-browser", action="store_true", help="Serve the editor without opening a browser")
     return cli
@@ -61,6 +63,36 @@ def _run(args: argparse.Namespace) -> int:
     from .io_ivis import read_sample_sheet, scan_sequences
     from .living_image_adapter import load_reviewed_rois
     from .pipeline import inspect_sequences, prepare_frame, run_analysis
+
+    if args.command == "edit-rois":
+        from .web_editor import create_server
+
+        if not 0 <= args.port <= 65535:
+            raise ValueError("--port must be in [0, 65535].")
+        source = args.ivis_dir or args.sample_sheet
+        if source is None and (args.output_dir is not None or args.rois is not None):
+            raise ValueError("--output-dir and --rois require --ivis-dir or --sample-sheet.")
+        if source is not None and args.output_dir is None:
+            raise ValueError("--output-dir is required when opening a batch.")
+        selected = args.config or (preset_path(args.preset) if args.preset else None)
+        config = load_config(selected or preset_path("in_vivo_fluorescence_dir")) if source or selected else None
+        frames = None
+        if source is not None:
+            sequences = scan_sequences(source) if args.ivis_dir else read_sample_sheet(source)
+            frames = [prepare_frame(sequence, config) for sequence in sequences]
+        with create_server(
+            frames, config, args.output_dir, args.rois, port=args.port, workspace_root=args.workspace_root,
+            initial_path=args.initial_path, config_path=selected if frames is None else None,
+        ) as server:
+            url = f"http://127.0.0.1:{server.server_port}/"
+            print(f"ivisauto ROI editor: {url}", flush=True)
+            try:
+                if not args.no_browser:
+                    webbrowser.open(url)
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+        return 0
 
     config_path = args.config or preset_path(args.preset or "in_vivo_fluorescence_dir")
     config = load_config(config_path)
@@ -79,21 +111,6 @@ def _run(args: argparse.Namespace) -> int:
             raise ValueError("--max-samples must be positive.")
         sequences = sequences[:args.max_samples]
     frames = [prepare_frame(sequence, config) for sequence in sequences]
-    if args.command == "edit-rois":
-        from .web_editor import create_server
-
-        if not 0 <= args.port <= 65535:
-            raise ValueError("--port must be in [0, 65535].")
-        with create_server(frames, config, args.output_dir, args.rois, port=args.port) as server:
-            url = f"http://127.0.0.1:{server.server_port}/"
-            print(f"ivisauto ROI editor: {url}", flush=True)
-            try:
-                if not args.no_browser:
-                    webbrowser.open(url)
-                server.serve_forever()
-            except KeyboardInterrupt:
-                pass
-        return 0
     rois = load_reviewed_rois(args.rois, frames) if args.command == "run-from-rois" else None
     report = run_analysis(
         frames, config, args.output_dir, rois, preview=args.command == "preview",

@@ -70,12 +70,12 @@ ivisauto 为 IVIS 小动物活体及离体光学成像提供检查、预览、�
    - `segmentation.py`：纯 `numpy + scipy.ndimage` 实现 3 种自动分割与 ROI 提议（`in_vivo_multi_mouse` 屏蔽顶部麻醉架 + 多鼠分槽对齐 `L-...-R`、`ex_vivo_single_mouse_organs` 局部对比度/荧光融合提取多脏器按两行排序贴标、`ex_vivo_organ_cohort_grid` 按列聚类配对跨组同器官板），每种均自动附带暗区参考背景 ROI
    - `quantify.py`：三种几何精准光栅化与物理定量汇总
    - `plotting.py`：Living Image 风格 `YellowHot` / `ReverseRainbow` / `Inferno` 伪彩色叠加在 Gamma 校正白光图上（低于 `vmin` 透明）；输出单张 QA 预览图（左白光+ROI，右叠加+ROI+指标）、共享统一色标（shared `vmin`/`vmax` + 公共科学计数法 Colorbar）多面板拼图、活体时间曲线图、离体脏器分布图
-   - `reporting.py`：输出 `tables/summary.xlsx`（5 个工作表：`Sequence_Metadata`、`ROI_Measurements`、`Group_Timepoint_Summary`、`Organ_Summary`、`QA_Notes`）、`tables/roi_measurements.csv`、`rois.json`、`reporting_audit.json`
-   - `web_editor.py`：零依赖本地网页 ROI 微调器（标准库 `http.server` + 内嵌单页 HTML5 Canvas 中文科研暗色 UI，无外部 CDN）：
-     - 48 px 顶栏、光学暗房画布、64 px 双端滑块色标和独立滚动的 ROI 检查器，支持适应画布、原始大小、平移、等大复制与即时定量
-     - 鼠标交互：椭圆移动/8向缩放/旋转、矩形移动/缩放、多边形点选绘制与顶点拖拽、新增/删除 ROI、编辑 `label / mouse_id / group / organ / is_background`
-     - HTTP API：`GET /api/state`、`GET /api/render/<seq_id>`、`POST /api/quantify`、`POST /api/save`（写 `reviewed_rois.json`）、`POST /api/recompute`（重算到 `reviewed_run/`）、`POST /api/export-living-image`（导出 Living Image 复核副本）
-   - `cli.py` 与 `__main__.py`：完整实现 `list-assays`、`inspect`、`preview`、`run-auto`、`run-from-rois`、`edit-rois`
+   - `reporting.py`：提供可复用的 `build_summary_workbook` 与 `write_reports`，输出 5 工作表 Excel（`Sequence_Metadata`、`ROI_Measurements`、`Group_Timepoint_Summary`、`Organ_Summary`、`QA_Notes`）、`tables/roi_measurements.csv`、`rois.json`、`reporting_audit.json`
+   - `web_editor.py` 与 `_editor.html`：零依赖本地网页 ROI 微调工作台（标准库 `http.server` + 内嵌单页 HTML5 Canvas 中文暗房 UI，无外部 CDN，支持无参数空启动与会话切换）：
+     - 54 px 顶栏（含序列复核/QC 标记与仅看异常过滤、撤销/重做、导入、保存复核与统一导出菜单）、光学暗房画布、64 px 双端滑块色标、独立滚动 ROI 检查器与批量工具面板、以及导出前全表预览抽屉
+     - 交互与批量能力：空启动引导与原生目录选择/路径输入合规体检（支持跳过损坏序列与导入 `rois.json`/Living Image 副本）、50 步撤销/重做、椭圆/矩形/多边形绘制编辑、方向键微移（`Shift` 加速）、物理尺寸 `cm`/面积 `cm²` HUD、整帧复制到下一序列、同帧/全批次等面积尺寸同步、重置本帧自动提议
+     - HTTP API（全部严格校验回环 `127.0.0.1`/`localhost` 与 `X-IVIS-Session` 会话令牌）：`GET /api/state`、`GET /api/render/<seq_id>`、`POST /api/browse-directory`、`POST /api/inspect-directory`、`POST /api/load-directory`、`POST /api/import-rois`、`POST /api/quantify`、`POST /api/quantify-all`、`POST /api/export-xlsx`（实时生成并流式下载 `.xlsx`，同步落盘到 `tables/roi_measurements_export.xlsx`）、`POST /api/reset-sequence`、`POST /api/open-output-dir`、`POST /api/save`、`POST /api/recompute`（未保存前仍返回 `400`，前端点击生成终版时自动先保存再重算）、`POST /api/export-living-image`
+   - `cli.py`、`__main__.py` 与 `.bat` 启动器：完整实现 `list-assays`、`inspect`、`preview`、`run-auto`、`run-from-rois`、`edit-rois`（支持空启动、`--workspace-root`、`--initial-path` 与 `--rois` 兼容 Living Image 目录）；`启动ROI微调器.bat` 支持无结果时自动空启动及拖入原始采集目录预填体检
 4. **`skill/`（对标 `flow-cytometry/SKILL.md`）**：
    - `skill/SKILL.md`（frontmatter `name: live-image-analysis`，四步工作流 + 通俗中文交互式边界/色标/背景检查点 + 重复拍 R2 / 饱和度 / 统一色标门禁）
    - `skill/references/assay_config_cookbook.md`

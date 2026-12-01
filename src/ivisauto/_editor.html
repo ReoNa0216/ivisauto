@@ -64,7 +64,7 @@
   .brand-mark { flex: none; color: var(--amber); }
   .nav { flex: 1; min-width: 0; }
   .sequence-stepper {
-    flex: 0 1 310px; min-width: 96px; position: relative; border-radius: 7px; background: var(--raised);
+    flex: 0 1 340px; min-width: 96px; position: relative; border-radius: 7px; background: var(--raised);
   }
   .sequence-stepper::after {
     content: ""; position: absolute; inset: 0; border: 1px solid var(--line);
@@ -75,7 +75,7 @@
   #previous, #next { width: 28px; flex: none; padding: 0; }
   #previous { border-radius: 7px 0 0 7px; }
   #next { border-radius: 0 7px 7px 0; }
-  #sequence { flex: 1; width: 0; border-inline: 1px solid var(--line); border-radius: 0; text-overflow: ellipsis; }
+  #sequence { flex: 1; width: 0; border-inline: 1px solid var(--line); border-radius: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .badge {
     padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.05);
     font-size: 12px; color: var(--muted); white-space: nowrap;
@@ -112,7 +112,7 @@
     color: #c6a87a; background: var(--amber-wash); border-color: rgba(245,158,11,.16); box-shadow: none;
   }
   .status {
-    --status-color: var(--success); gap: 6px; min-width: 0; max-width: 138px; padding-inline: 7px;
+    --status-color: var(--success); gap: 6px; min-width: 0; max-width: min(55vw, 580px); padding-inline: 7px;
     border-radius: 999px; background: rgba(255,255,255,.05); font-size: 12px; color: var(--secondary);
   }
   .status::before {
@@ -182,7 +182,9 @@
   }
   .range-fields { align-items: flex-end; gap: 7px; }
   .range-fields label, .palette { color: var(--muted); font-size: 12px; }
-  .range-fields input, .palette select { display: block; color: var(--text); margin-top: 2px; }
+  .palette { display: flex; flex-direction: column; flex: none; }
+  .range-fields input { display: block; color: var(--text); margin-top: 2px; }
+  .palette select { color: var(--text); margin-top: 2px; white-space: nowrap; }
   .range-fields input, .palette select, #autoScale, #properties input { height: 34px; }
   .range-fields input { width: 86px; }
   #autoScale { display: inline-flex; align-items: center; line-height: 1; }
@@ -212,7 +214,7 @@
   }
   .sliders input:is(:hover, :focus-visible)::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--amber-wash), 0 0 7px var(--amber); }
   .sliders input:is(:hover, :focus-visible)::-moz-range-thumb { box-shadow: 0 0 0 2px var(--amber-wash), 0 0 7px var(--amber); }
-  .palette select { min-width: 104px; }
+  .palette select { min-width: 138px; }
   aside { min-height: 0; overflow: auto; background: var(--surface); border-left: 1px solid var(--line); scrollbar-width: thin; }
   aside section { padding: 13px 14px 14px; }
   aside section + section { border-top: 1px solid var(--line); }
@@ -264,19 +266,99 @@
   .metrics dt { color: var(--muted); }
   .metrics dd { text-align: right; color: var(--text); font-size: 13px; }
   #sceneQc { display: flex; flex-wrap: wrap; gap: 3px 8px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .nav-filter { flex: none; white-space: nowrap; color: var(--secondary); font-size: 12px; }
+  .menu-anchor { position: relative; }
+  .export-menu {
+    position: absolute; top: calc(100% + 8px); right: 0; width: max-content; max-width: calc(100vw - 24px);
+    display: grid; gap: 3px; padding: 5px; border: 1px solid var(--line); border-radius: 8px;
+    background: #1b1f27; box-shadow: 0 12px 28px rgba(0,0,0,.42);
+  }
+  .export-menu button { justify-content: flex-start; background: transparent; border-color: transparent; padding: 0 10px; }
+  .export-menu button:last-child { border-top-color: var(--line); }
+  .statusbar {
+    min-height: 35px; display: flex; align-items: center; gap: 8px; flex: none; padding: 3px 13px;
+    border-top: 1px solid var(--line); background: var(--surface);
+  }
+  #sessionPath { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #openStatusOutput { min-height: 26px; font-size: 12px; }
+  .empty-workspace {
+    flex: 1; min-height: 0; padding: 22px; display: grid; place-items: center; overflow: auto;
+    background: radial-gradient(ellipse at 50% 40%, #1c222b, var(--darkroom) 76%);
+  }
+  .empty-card {
+    width: min(100%, 490px); padding: clamp(22px, 5vw, 42px); background: var(--surface);
+    border: 1px solid var(--line); border-top-color: rgba(245,158,11,.4); border-radius: 13px;
+    box-shadow: 0 20px 52px rgba(0,0,0,.28);
+  }
+  .empty-card h2 { margin-bottom: 8px; color: var(--bright); font-size: clamp(21px, 4vw, 28px); letter-spacing: -.02em; }
+  .empty-card p { color: var(--secondary); font-size: 14px; margin-bottom: 22px; }
+  .empty-card button { min-height: 38px; padding-inline: 15px; }
+  .batch-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .batch-tools button { white-space: normal; padding-inline: 5px; }
+  .image-info { flex-wrap: wrap; }
+  #dragHud { max-width: 100%; white-space: normal; }
+  dialog {
+    width: min(640px, calc(100vw - 28px)); max-height: calc(100dvh - 32px); padding: 0;
+    color: var(--text); background: var(--surface); border: 1px solid #343b47; border-radius: 12px;
+    box-shadow: 0 26px 80px rgba(0,0,0,.65);
+  }
+  dialog::backdrop { background: rgba(7,9,12,.7); }
+  .dialog-heading, .dialog-actions {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 13px 17px; min-width: 0;
+  }
+  .dialog-heading { border-bottom: 1px solid var(--line); }
+  .dialog-heading h2 { font-size: 17px; letter-spacing: 0; }
+  .dialog-body { display: grid; gap: 12px; padding: 13px 17px; }
+  .dialog-actions { justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--line); }
+  .dialog-actions button, .picker-row button { min-height: 34px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tabs button[aria-selected=true], .tabs button[aria-pressed=true] {
+    color: #ffd487; border-color: rgba(245,158,11,.33); background: var(--amber-wash);
+  }
+  .import-panel { display: grid; gap: 10px; }
+  .picker-row { display: flex; gap: 5px; margin-top: 4px; }
+  .picker-row input { flex: 1; }
+  .import-panel select, .output-input input { margin-top: 4px; }
+  .output-input summary { cursor: pointer; color: var(--secondary); }
+  .dialog-note { color: var(--secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dialog-note:empty { display: none; }
+  .dialog-note[data-tone=error], .blockers { color: var(--error); }
+  .warnings { color: #ffd487; }
+  .inspection {
+    padding: 11px 12px; display: grid; gap: 8px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--base); overflow-wrap: anywhere;
+  }
+  .inspection h3 { margin: 0; font-size: 14px; color: var(--heading); }
+  .inspection ul { margin: 0; padding-left: 21px; }
+  .report-facts { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 4px 8px; }
+  .report-facts dt { color: var(--muted); }
+  #previewDialog {
+    inset: 0 0 0 auto; margin: 0; width: min(1240px, 100vw); height: 100dvh;
+    max-width: 100vw; max-height: 100dvh; border-radius: 12px 0 0 12px; overflow: hidden;
+  }
+  #previewDialog[open] { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) auto; }
+  .preview-body { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .preview-controls { display: flex; align-items: end; flex-wrap: wrap; justify-content: space-between; gap: 8px; min-width: 0; }
+  .preview-controls select { width: auto; }
+  .table-scroll { flex: 1; min-height: 0; min-width: 0; max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 7px; }
+  .preview-table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+  .preview-table :is(th, td) { text-align: left; padding: 6px 9px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  .preview-table th { position: sticky; top: 0; z-index: 1; color: var(--heading); background: var(--raised); }
+  .preview-table tr[data-jump] { cursor: pointer; }
+  .preview-table tr[data-jump]:is(:hover, :focus-within) { background: var(--raised); }
+  .preview-table td { max-width: 280px; text-overflow: ellipsis; overflow: hidden; }
+  .preview-jump { border-color: transparent; background: transparent; padding: 0 3px; color: #b7e9ff; font-size: 12px; }
   @media (min-width: 1280px) {
     .workspace { grid-template-columns: minmax(0, 1fr) 344px; }
   }
   @media (max-width: 1120px) {
     .top { gap: 8px; padding-inline: 9px; }
     .view-zone { padding-inline: 8px; }
-    .status { max-width: 104px; }
   }
   @media (max-width: 1000px) {
     .top { display: grid; height: auto; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding-block: 5px; }
     .view-zone { border-right: 0; padding-right: 0; }
     .actions { grid-column: 1 / -1; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 5px; }
-    .status { max-width: 170px; margin-right: auto; }
     .workspace { grid-template-columns: minmax(0, 1fr) 294px; }
     .scale { gap: 8px; padding-inline: 8px; }
   }
@@ -307,7 +389,10 @@
   @media (max-width: 430px) {
     .nav, .actions { flex-wrap: wrap; }
     .sequence-stepper { flex-basis: 100%; }
-    .status { flex: 1; }
+    .picker-row { flex-wrap: wrap; }
+    .picker-row input { flex-basis: 100%; }
+    .statusbar { flex-wrap: wrap; }
+    .status { max-width: 100%; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
@@ -322,22 +407,21 @@
       </svg>
       <h1>ivisauto</h1>
     </div>
-    <div class="nav" role="group" aria-label="采集序列">
+    <div id="batchNav" class="nav" role="group" aria-label="采集序列" hidden>
       <div class="sequence-stepper">
-        <button id="previous" aria-label="上一序列" title="上一序列（←）" disabled>
+        <button id="previous" aria-label="上一序列" title="上一序列（[）" disabled>
           <svg class="icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m8.75 3.5-3.5 3.5 3.5 3.5"/></svg>
         </button>
         <select id="sequence" aria-label="采集序列" disabled></select>
-        <button id="next" aria-label="下一序列" title="下一序列（→）" disabled>
+        <button id="next" aria-label="下一序列" title="下一序列（]）" disabled>
           <svg class="icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m5.25 3.5 3.5 3.5-3.5 3.5"/></svg>
         </button>
       </div>
       <span id="sequenceCount" class="badge numeric"></span>
-      <span id="channelMeta" class="badge numeric" hidden></span>
-      <span id="timepointMeta" class="badge numeric" hidden></span>
+      <label class="check nav-filter"><input id="qaOnly" type="checkbox"> 仅看异常</label>
     </div>
   </div>
-  <div class="view-zone">
+  <div id="viewZone" class="view-zone" hidden>
     <div class="views" role="group" aria-label="图像视图">
       <button data-view="overlay" aria-pressed="true">叠加</button>
       <button data-view="white" aria-pressed="false">白光</button>
@@ -345,12 +429,23 @@
     </div>
   </div>
   <div class="actions">
-    <p id="status" class="status" role="status" data-tone="pending"><span id="statusText">正在加载</span></p>
+    <div id="historyControls" class="section-actions" role="group" aria-label="修改历史" hidden>
+      <button id="undo" class="ghost" title="撤销（Ctrl+Z）" disabled>撤销</button>
+      <button id="redo" class="ghost" title="重做（Ctrl+Y）" disabled>重做</button>
+    </div>
+    <button id="openImport" disabled>导入</button>
+    <button id="save" class="primary" disabled>保存复核</button>
+    <div id="exportControls" class="menu-anchor" hidden>
+      <button id="exportMenuButton" class="ghost" aria-controls="exportMenu" aria-expanded="false" disabled>导出 ▾</button>
+      <div id="exportMenu" class="export-menu" aria-label="导出选项" hidden>
+        <button id="exportXlsx" disabled>导出 Excel (.xlsx)</button>
+        <button id="previewAll" disabled>预览全部 ROI 数值表</button>
+        <button id="exportLivingImage" disabled>导出 Living Image 复核副本</button>
+        <button id="recompute" disabled>生成终版组图与报表</button>
+        <button id="openOutput" disabled>打开输出文件夹</button>
+      </div>
+    </div>
     <button id="shortcutHelp" class="ghost" aria-label="键盘快捷键" title="键盘快捷键" aria-controls="shortcutPopover" aria-expanded="false">?</button>
-    <span class="control-divider" aria-hidden="true"></span>
-    <button id="exportLivingImage" class="ghost" title="导出 Living Image 复核副本" disabled>导出 Living Image</button>
-    <button id="save" disabled>保存复核</button>
-    <button id="recompute" class="primary" disabled>重算终版</button>
   </div>
   <div id="shortcutPopover" class="shortcut-popover" role="region" aria-labelledby="shortcutHeading" hidden>
     <h2 id="shortcutHeading">键盘快捷键</h2>
@@ -360,14 +455,28 @@
       <dt><kbd>0</kbd></dt><dd>适应画布</dd>
       <dt><kbd>L</kbd></dt><dd>显示/隐藏标签</dd>
       <dt><kbd>Ctrl+C</kbd> / <kbd>Ctrl+V</kbd></dt><dd>复制等大 ROI</dd>
+      <dt><kbd>Ctrl+Z</kbd></dt><dd>撤销</dd>
+      <dt><kbd>Ctrl+Y</kbd> / <kbd>Ctrl+Shift+Z</kbd></dt><dd>重做</dd>
+      <dt>方向键 / <kbd>Shift</kbd>+方向键</dt><dd>选中 ROI 时微移 1 / 5 px</dd>
+      <dt><kbd>[</kbd> / <kbd>]</kbd></dt><dd>上一 / 下一序列</dd>
+      <dt><kbd>PageUp</kbd> / <kbd>PageDown</kbd></dt><dd>上一 / 下一序列</dd>
+      <dt><kbd>Alt+←</kbd> / <kbd>Alt+→</kbd></dt><dd>上一 / 下一序列</dd>
+      <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>未选中 ROI 时切换序列</dd>
       <dt><kbd>Delete</kbd></dt><dd>删除 ROI</dd>
       <dt><kbd>Ctrl+S</kbd></dt><dd>保存复核</dd>
     </dl>
   </div>
 </header>
-<main class="workspace">
+<main id="emptyWorkspace" class="empty-workspace" hidden>
+  <section class="empty-card" aria-labelledby="emptyHeading">
+    <h2 id="emptyHeading">开始 ROI 复核</h2>
+    <p>导入含 <code>*_SEQ</code> 的原始采集目录，或从含 <code>sample_sheet.csv</code> 的结果目录继续复核。</p>
+    <button id="emptyImport" class="primary">导入数据目录</button>
+  </section>
+</main>
+<main id="workspace" class="workspace" hidden>
   <section class="optics" aria-labelledby="imageTitle">
-    <div class="stage" id="stage">
+    <div class="stage" id="stage" tabindex="-1">
       <canvas id="canvas" aria-label="ROI 图像编辑区" width="480" height="480" hidden></canvas>
       <div class="canvas-tools" role="group" aria-label="画布工具">
         <div class="canvas-pill zoom-controls" role="group" aria-label="视图缩放">
@@ -398,6 +507,8 @@
       <div class="image-info">
         <h2 id="imageTitle">采集图像</h2>
         <p id="imageMeta" class="stage-chip numeric" hidden></p>
+        <span id="channelMeta" class="stage-chip numeric" hidden></span>
+        <span id="timepointMeta" class="stage-chip numeric" hidden></span>
         <p id="dragHud" class="stage-chip numeric" hidden></p>
       </div>
       <p id="guide" class="hint"><span id="guideText"></span><button id="cancelPolygon" hidden>取消绘制</button></p>
@@ -466,6 +577,15 @@
         <label class="check"><input id="is_background" type="checkbox"> 背景 ROI</label>
       </div>
     </section>
+    <section aria-labelledby="batchHeading">
+      <div class="section-head"><h2 id="batchHeading">批量工具</h2></div>
+      <div class="batch-tools">
+        <button id="copyFrame" title="替换下一序列的整帧 ROI，标签沿用本帧，时间点使用下一序列" disabled>整帧复制到下一序列</button>
+        <button id="resetSequence" disabled>重置本帧为自动提议</button>
+        <button id="syncFrame" title="同步本帧同形状、同用途 ROI 的物理尺寸" disabled>同步本帧尺寸</button>
+        <button id="syncBatch" title="同步全批次同形状、同用途 ROI 的物理尺寸" disabled>同步全批次尺寸</button>
+      </div>
+    </section>
     <section aria-labelledby="measurementHeading">
       <div class="section-head"><h2 id="measurementHeading">实时定量</h2><span id="measurementLabel" class="badge"></span></div>
       <dl class="kpis">
@@ -477,6 +597,84 @@
     </section>
   </aside>
 </main>
+<footer class="statusbar">
+  <p id="status" class="status" role="status" data-tone="pending"><span id="statusText">正在加载</span></p>
+  <p id="sessionPath" class="hint numeric"></p>
+  <button id="openStatusOutput" class="ghost" hidden>打开输出文件夹</button>
+</footer>
+
+<dialog id="importDialog" aria-labelledby="importHeading">
+  <div class="dialog-heading">
+    <h2 id="importHeading">导入</h2><button id="closeImport" aria-label="关闭导入">关闭</button>
+  </div>
+  <div class="dialog-body">
+    <div class="tabs" role="tablist" aria-label="导入类型">
+      <button id="dataTab" role="tab" aria-controls="dataImport" aria-selected="true">导入数据目录</button>
+      <button id="roiTab" role="tab" aria-controls="roiImport" aria-selected="false" disabled>导入 ROI 到当前批次</button>
+    </div>
+    <div id="dataImport" class="import-panel" role="tabpanel" aria-labelledby="dataTab">
+      <div>
+        <label for="directoryPath">数据目录</label>
+        <div class="picker-row">
+          <input id="directoryPath" type="text" spellcheck="false" placeholder="选择目录或输入路径">
+          <button id="browseData">选择目录</button>
+        </div>
+      </div>
+      <label>分析预设<select id="preset"></select></label>
+      <p id="presetDescription" class="hint"></p>
+      <details id="outputSettings" class="output-input">
+        <summary>指定新批次的输出目录</summary>
+        <input id="requestedOutput" type="text" spellcheck="false" aria-label="输出目录" placeholder="留空使用工作区 results">
+      </details>
+      <div id="inspectionReport" class="inspection" hidden></div>
+      <label id="skipErrorsControl" class="check warnings" hidden><input id="skipErrors" type="checkbox"> 跳过异常序列，只载入通过校验的序列</label>
+    </div>
+    <div id="roiImport" class="import-panel" role="tabpanel" aria-labelledby="roiTab" hidden>
+      <div>
+        <label for="roiPath">ROI JSON 或 Living Image 复核副本目录</label>
+        <div class="picker-row">
+          <input id="roiPath" type="text" spellcheck="false" placeholder="选择文件、目录或输入路径">
+          <button id="browseJSON">选择 JSON</button><button id="browseROI">选择目录</button>
+        </div>
+      </div>
+      <p class="hint">导入后可撤销，点击保存复核写入当前批次。</p>
+    </div>
+    <p id="importMessage" class="dialog-note" role="status"></p>
+  </div>
+  <div class="dialog-actions">
+    <button id="inspectDirectory">检查目录</button>
+    <button id="loadDirectory" class="primary" disabled>确认载入</button>
+    <button id="importROIs" class="primary" hidden>导入 ROI</button>
+  </div>
+</dialog>
+
+<dialog id="previewDialog" aria-labelledby="previewHeading">
+  <div class="dialog-heading">
+    <h2 id="previewHeading">全部 ROI 数值预览</h2><button id="closePreview" aria-label="关闭预览">关闭</button>
+  </div>
+  <div class="dialog-body preview-body">
+    <p id="previewStats" class="hint"></p>
+    <div id="previewControls" class="preview-controls" hidden>
+      <div class="tabs" role="group" aria-label="预览表">
+        <button data-table="measurements" aria-pressed="true">ROI 数值</button>
+        <button data-table="group_summary" aria-pressed="false">分组时间点</button>
+        <button data-table="organ_summary" aria-pressed="false">脏器汇总</button>
+        <button data-table="qa_notes" aria-pressed="false">QA 记录</button>
+        <button data-table="sequence_metadata" aria-pressed="false">序列元数据</button>
+      </div>
+      <label id="previewFilterLabel">筛选
+        <select id="previewFilter">
+          <option value="all">全部</option><option value="sample">仅样本</option><option value="issues">缺标签或异常</option>
+        </select>
+      </label>
+    </div>
+    <p id="previewMessage" class="dialog-note" role="status"></p>
+    <div id="previewScroll" class="table-scroll" tabindex="0" aria-label="预览结果" hidden>
+      <table id="previewTable" class="preview-table"></table>
+    </div>
+  </div>
+  <div class="dialog-actions"><button id="previewExport" class="primary" disabled>导出 Excel (.xlsx)</button></div>
+</dialog>
 
 <script>
 "use strict";
@@ -487,24 +685,35 @@ const stage = $("stage");
 const roiList = $("roiList");
 const shortcutHelp = $("shortcutHelp");
 const shortcutPopover = $("shortcutPopover");
+const importDialog = $("importDialog");
+const previewDialog = $("previewDialog");
+const exportMenu = $("exportMenu");
+const exportMenuButton = $("exportMenuButton");
 const styles = getComputedStyle(document.documentElement);
 const colors = Object.fromEntries(["amber", "cyan", "violet", "darkroom", "bright"].map(name =>
   [name, styles.getPropertyValue("--" + name).trim()]));
 const names = { ellipse: "椭圆", rect: "矩形", polygon: "多边形" };
 const fields = ["label", "mouse_id", "group", "organ", "is_background"];
 const directions = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+const arrowDirections = {arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1]};
 const minZoom = .01, maxZoom = 6, zoomStep = 1.15;
 let data, documentROIs, index = 0, selectedID = "", view = "overlay", picture = null;
-let draft = null, drag = null, saved = false, dirty = false, busy = false, editCount = 0;
+let draft = null, drag = null, saved = false, dirty = false, busy = false;
+const undoStack = [], redoStack = [], historyLimit = 50;
+let revision = 0, nextRevision = 0, savedRevision = 0;
+let frameRevisions = [], savedFrames = [], editGroup = "";
 let measurements = [], renderRequest = 0, measureRequest = 0, renderTimer, measureTimer;
+let batchQATimer, inspection, importBusy = false, importTab = "data";
+let preview, previewTableName = "measurements";
 let zoom = 1, offsetX = 0, offsetY = 0, fitted = true;
 let imageWidth, imageHeight, imageLeft, imageTop;
 let pan = null, spaceHeld = false, showLabels = true, hoveredID = "", clipboard = null, rangeDomain;
 
-const sequence = () => data.sequences[index];
-const grid = () => documentROIs.sequences[sequence().seq_id];
+const sequence = () => data?.sequences[index];
+const frameGrid = at => documentROIs.sequences[data.sequences[at].seq_id];
+const grid = () => frameGrid(index);
 const allROIs = () => grid().rois;
-const selection = () => allROIs().find(roi => roi.id === selectedID);
+const selection = () => sequence() && allROIs().find(roi => roi.id === selectedID);
 const scientific = (value, precision = 2) => value.toExponential(precision).replace(/\.?0+e/, "e").replace("e+", "e");
 const format = value => Number.isFinite(value) ? scientific(value) : "—";
 const fixed = (value, digits = 2) => Number.isFinite(value) ? value.toFixed(digits) : "—";
@@ -515,52 +724,159 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 function note(message, tone = "neutral") {
   $("statusText").textContent = message;
   $("status").title = message;
-  $("status").dataset.tone = dirty && tone !== "error" ? "pending" : tone;
+  $("status").dataset.tone = tone;
 }
 
 function buttons() {
-  $("save").disabled = !data || busy || !!draft;
-  $("exportLivingImage").disabled = !data || busy || !!draft;
-  $("recompute").disabled = !data || !saved || dirty || busy || !!draft;
-  $("recompute").title = dirty || !saved ? "保存复核后重算" : "生成 reviewed_run";
-  document.querySelectorAll("[data-add]").forEach(button => { button.disabled = !data || !!draft; });
-  for (const id of ["copyCanvas", "copySidebar"]) $(id).disabled = !data || !!draft || !selection();
+  const loaded = !!data?.loaded, editing = busy || !!draft || !!drag;
+  const ready = loaded && !editing, roi = selection();
+  $("openImport").disabled = !data || editing;
+  $("emptyImport").disabled = !data;
+  for (const id of ["save", "exportMenuButton", "exportXlsx", "previewAll", "exportLivingImage",
+    "recompute", "openOutput", "openStatusOutput", "resetSequence"]) $(id).disabled = !ready;
+  $("previewExport").disabled = !ready || !preview;
+  $("undo").disabled = !ready || !undoStack.length;
+  $("redo").disabled = !ready || !redoStack.length;
+  $("copyFrame").disabled = !ready || index + 1 >= data?.sequences.length || !allROIs().length;
+  $("syncFrame").disabled = $("syncBatch").disabled = !ready || !roi;
+  document.querySelectorAll("[data-add]").forEach(button => { button.disabled = !ready; });
+  for (const id of ["copyCanvas", "copySidebar"]) $(id).disabled = !ready || !roi;
+  $("workspace").inert = busy;
+  $("viewZone").inert = busy;
+  updateNavigationButtons();
 }
 
-function changed() {
-  editCount += 1;
-  dirty = true;
-  note("有未保存的修改", "pending");
+function captureHistory(indices = [index]) {
+  return {
+    index, selectedID, revision, frames: indices.map(at => ({
+      at, grid: structuredClone(frameGrid(at)), display: {...data.sequences[at].display},
+      qaFlags: data.sequences[at].qa_flags, revision: frameRevisions[at]
+    }))
+  };
+}
+
+function recordEdit(previous, indices = previous.frames.map(({at}) => at), group = "") {
+  if (previous) {
+    undoStack.push(previous);
+    if (undoStack.length > historyLimit) undoStack.shift();
+  }
+  redoStack.length = 0;
+  editGroup = group;
+  revision = ++nextRevision;
+  for (const at of indices) frameRevisions[at] = revision;
+  showEditStatus();
+  syncNavigation();
   buttons();
 }
 
-async function api(path, body) {
-  const response = await fetch(path, body === undefined ? {} : {
-    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || response.status);
-  return result;
+function editFrames(indices, update, group) {
+  const previous = group && editGroup === group ? null : captureHistory(indices);
+  update();
+  recordEdit(previous, indices, group);
 }
 
-function useSequence(next) {
-  if (next < 0 || next >= data.sequences.length) return;
+function showEditStatus() {
+  dirty = revision !== savedRevision;
+  note(dirty ? "有未保存的修改" : saved ? "复核已保存" : "就绪", dirty ? "pending" : "neutral");
+}
+
+function restoreHistory(from, to) {
+  if (!from.length || busy || draft || drag) return;
+  const previous = from.pop();
+  to.push(captureHistory(previous.frames.map(({at}) => at)));
+  for (const {at, grid: value, display, qaFlags, revision: frameRevision} of previous.frames) {
+    const item = data.sequences[at];
+    documentROIs.sequences[item.seq_id] = value;
+    item.display = display;
+    item.qa_flags = qaFlags;
+    frameRevisions[at] = frameRevision;
+  }
+  revision = previous.revision;
+  useSequence(previous.index, previous.selectedID, true);
+  showEditStatus();
+  if (previous.frames.some(({at}) => at !== index)) scheduleBatchQA();
+}
+
+function sessionHeaders() {
+  return data?.session ? {"X-IVIS-Session": data.session.id} : {};
+}
+
+async function apiResponse(path, body) {
+  const headers = sessionHeaders();
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const response = await fetch(path, {
+    headers, ...(body === undefined ? {} : {method: "POST", body: JSON.stringify(body)})
+  });
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || response.status);
+  }
+  return response;
+}
+
+async function api(path, body) {
+  return (await apiResponse(path, body)).json();
+}
+
+function unfilteredIndices() { return data.sequences.map((_, at) => at); }
+function visibleIndices() {
+  return unfilteredIndices().filter(at => !$("qaOnly").checked || data.sequences[at].qa_flags.length);
+}
+function adjacentSequence(delta) {
+  const visible = visibleIndices();
+  return delta < 0 ? visible.filter(at => at < index).at(-1) : visible.find(at => at > index);
+}
+function updateNavigationButtons() {
+  if (!data?.loaded) return;
+  $("sequence").disabled = busy || !visibleIndices().length;
+  $("qaOnly").disabled = busy;
+  $("previous").disabled = busy || adjacentSequence(-1) === undefined;
+  $("next").disabled = busy || adjacentSequence(1) === undefined;
+}
+function stepSequence(delta) {
+  const next = adjacentSequence(delta);
+  if (!busy && next !== undefined) useSequence(next);
+}
+function syncNavigation() {
+  const dropdown = $("sequence"), visible = visibleIndices();
+  dropdown.replaceChildren();
+  if (!visible.includes(index)) {
+    const current = new Option("当前序列无异常", index);
+    current.disabled = true;
+    dropdown.add(current);
+  }
+  for (const at of visible) {
+    const item = data.sequences[at];
+    const parts = [item.seq_id, item.timepoint, item.group];
+    if (savedFrames[at] === frameRevisions[at]) parts.push("已复核");
+    if (item.qa_flags.length) parts.push("QC 异常");
+    dropdown.add(new Option(parts.filter(Boolean).join(" / "), at));
+  }
+  dropdown.value = index;
+  dropdown.title = dropdown.selectedOptions[0]?.text || "";
+  $("sequenceCount").textContent = (index + 1) + " / " + data.sequences.length;
+  updateNavigationButtons();
+}
+
+function useSequence(next, roiId, keepViewport = false) {
+  if (!data?.sequences[next]) return;
   if (drag) drag.roi.geometry_px = drag.original;
+  const sameFrame = next === index;
   index = next;
   draft = drag = pan = null;
+  editGroup = "";
   hoveredID = "";
   showDragHUD();
   updateCursor();
-  picture?.close();
-  picture = null;
+  if (!sameFrame || !keepViewport) {
+    picture?.close();
+    picture = null;
+  }
   measurements = [];
-  selectedID = allROIs().find(roi => !roi.is_background)?.id || allROIs()[0]?.id || "";
+  const fallback = allROIs().find(roi => !roi.is_background)?.id || allROIs()[0]?.id || "";
+  selectedID = roiId === "" || allROIs().some(roi => roi.id === roiId) ? roiId : fallback;
   const current = sequence();
-  $("sequence").value = index;
-  $("sequence").title = $("sequence").selectedOptions[0].text;
-  $("sequenceCount").textContent = (index + 1) + " / " + data.sequences.length;
-  $("previous").disabled = index === 0;
-  $("next").disabled = index === data.sequences.length - 1;
+  syncNavigation();
   imageWidth = grid().image_width;
   imageHeight = grid().image_height;
   canvas.hidden = false;
@@ -583,10 +899,19 @@ function useSequence(next) {
   syncDisplay();
   showQC();
   sidebar();
-  resetViewport();
+  if (sameFrame && keepViewport) paint();
+  else resetViewport();
   refreshImage();
   refreshMeasurement();
 }
+
+const qaLabels = {
+  repeat_shot: "重复拍", image_saturation: "全图饱和", missing_fluorescent_reference: "缺荧光参考图",
+  invalid_reference: "参考图像素无效", missing_valid_background: "缺有效背景",
+  no_signal_rois: "缺样本 ROI", empty_roi: "空 ROI", invalid_roi_signal: "定标信号无效",
+  roi_saturation: "ROI 饱和", background_overlap: "与背景重叠", missing_organ_label: "缺脏器标签",
+  cosmic_rays: "孤点替换", scalar_read_bias: "使用标量读出偏置", calibration_peak_offset: "定标峰值偏差"
+};
 
 function showQC() {
   const current = sequence();
@@ -594,12 +919,16 @@ function showQC() {
   const items = [
     ["全图饱和 " + current.qc.saturated_pixels + " px", current.qc.saturated_pixels > 0]
   ];
-  if (current.is_repeat) items.push(["重复拍 " + current.repeat_note, true]);
-  if (current.qc.missing_fluorescent_reference) items.push(["缺荧光参考图（Radiance）", true]);
-  if (current.qc.invalid_reference_pixels) items.push(["无效参考 " + current.qc.invalid_reference_pixels + " px", true]);
-  for (const [message, alert] of items) {
+  const flags = new Map(current.qa_flags.map(flag => [flag.code, flag]));
+  flags.delete("image_saturation");
+  for (const flag of flags.values()) {
+    items.push([flag.code === "repeat_shot" ? "重复拍 " + current.repeat_note : qaLabels[flag.code] || flag.code,
+      true, flag.detail]);
+  }
+  for (const [message, alert, detail] of items) {
     const label = document.createElement("span");
     label.textContent = message;
+    if (detail) label.title = detail;
     label.classList.toggle("alert", alert);
     $("sceneQc").append(label);
   }
@@ -635,10 +964,10 @@ function syncDisplay(resetDomain = true) {
 async function refreshImage() {
   clearTimeout(renderTimer);
   const request = ++renderRequest, current = sequence();
+  if (!current) return;
   const query = new URLSearchParams({view, ...current.display});
   try {
-    const response = await fetch("/api/render/" + encodeURIComponent(current.seq_id) + "?" + query);
-    if (!response.ok) throw new Error((await response.json()).error);
+    const response = await apiResponse("/api/render/" + encodeURIComponent(current.seq_id) + "?" + query);
     const next = await createImageBitmap(await response.blob());
     if (request === renderRequest) {
       picture?.close();
@@ -655,15 +984,49 @@ async function refreshImage() {
 async function refreshMeasurement() {
   clearTimeout(measureTimer);
   const request = ++measureRequest;
+  const current = sequence();
+  if (!current) return;
   try {
-    const result = await api("/api/quantify", {seq_id: sequence().seq_id, rois: allROIs()});
+    const result = await api("/api/quantify", {seq_id: current.seq_id, rois: allROIs()});
     if (request === measureRequest) {
       measurements = result.measurements;
+      current.qa_flags = result.qa_flags;
       showMeasurement();
+      showQC();
+      syncNavigation();
     }
   } catch (error) {
     if (request === measureRequest) note("试算失败：" + error.message, "error");
   }
+}
+
+function scheduleMeasurement() {
+  ++measureRequest;
+  clearTimeout(measureTimer);
+  measureTimer = setTimeout(refreshMeasurement, 140);
+}
+
+function setBatchQA(notes) {
+  const flags = new Map(data.sequences.map(item => [item.seq_id, []]));
+  for (const item of notes) if (item.severity !== "info") flags.get(item.seq_id)?.push(item);
+  for (const item of data.sequences) item.qa_flags = flags.get(item.seq_id);
+  syncNavigation();
+  showQC();
+}
+
+function scheduleBatchQA() {
+  clearTimeout(batchQATimer);
+  batchQATimer = setTimeout(async () => {
+    const session = data.session.id, current = revision;
+    try {
+      const result = await api("/api/quantify-all", documentROIs);
+      if (data.session.id !== session) return;
+      if (revision === current) setBatchQA(result.qa_notes);
+      else scheduleBatchQA();
+    } catch (error) {
+      if (data.session.id === session) note("批量质控更新失败：" + error.message, "error");
+    }
+  }, 220);
 }
 
 function showKPI(id, value) {
@@ -738,6 +1101,7 @@ function sidebar(updateFields = true) {
     }
     button.addEventListener("click", event => {
       selectedID = item.id;
+      showDragHUD();
       const keyboard = event.detail === 0;
       sidebar();
       if (keyboard) roiList.children[position].firstElementChild.focus();
@@ -839,7 +1203,7 @@ function positionCanvas() {
 }
 
 function resetViewport(fit = true) {
-  if (!data) return;
+  if (!data?.loaded) return;
   fitted = fit;
   const toolbar = document.querySelector(".canvas-tools");
   const topInset = toolbar.offsetTop + toolbar.offsetHeight + 5;
@@ -854,7 +1218,7 @@ function updateCursor(cursor = "") {
 }
 
 function zoomAt(factor, x = 0, y = 0) {
-  if (!data || drag || pan) return;
+  if (!data?.loaded || busy || drag || pan) return;
   const next = clamp(zoom * factor, minZoom, maxZoom);
   if (next === zoom) return;
   offsetX = x - (x - offsetX) * next / zoom;
@@ -865,7 +1229,7 @@ function zoomAt(factor, x = 0, y = 0) {
 }
 
 stage.addEventListener("wheel", event => {
-  if (!data || !event.deltaY || drag || pan || event.target.closest(".canvas-tools")) return;
+  if (!data?.loaded || busy || !event.deltaY || drag || pan || event.target.closest(".canvas-tools")) return;
   event.preventDefault();
   const rect = stage.getBoundingClientRect();
   const x = event.clientX - rect.left - stage.clientWidth / 2;
@@ -946,7 +1310,7 @@ function drawROIHandles(points, [cx, cy], px) {
 }
 
 function paint() {
-  if (!data || !Number.isFinite(imageLeft)) return;
+  if (!data?.loaded || !Number.isFinite(imageLeft)) return;
   const dpi = window.devicePixelRatio || 1;
   const width = Math.round(stage.clientWidth * dpi), height = Math.round(stage.clientHeight * dpi);
   if (canvas.width !== width) canvas.width = width;
@@ -1042,6 +1406,7 @@ function handleAtPoint(roi, x, y) {
 }
 
 function addROI(shape, geometry) {
+  const previous = captureHistory();
   const current = sequence();
   const roi = {
     id: crypto.randomUUID(), shape, geometry_px: geometry, label: names[shape] + " " + (allROIs().length + 1),
@@ -1050,7 +1415,7 @@ function addROI(shape, geometry) {
   };
   allROIs().push(roi);
   selectedID = roi.id;
-  changed();
+  recordEdit(previous);
   sidebar();
   paint();
   refreshMeasurement();
@@ -1059,34 +1424,28 @@ function addROI(shape, geometry) {
 function copyROI(roi = selection()) {
   if (draft || !roi) return false;
   clipboard = {
-    shape: roi.shape, geometry: structuredClone(roi.geometry_px), cmPerPx: grid().cm_per_px,
-    width: imageWidth, height: imageHeight, count: 0
+    roi: {shape: roi.shape, geometry_px: structuredClone(roi.geometry_px)},
+    grid: {cm_per_px: grid().cm_per_px, image_width: imageWidth, image_height: imageHeight}, count: 0
   };
   return true;
 }
 
+function convertGeometry(roi, from, to) {
+  const g = roi.geometry_px, ratio = from.cm_per_px / to.cm_per_px;
+  const x = value => (value - from.image_width / 2) * ratio + to.image_width / 2;
+  const y = value => (value - from.image_height / 2) * ratio + to.image_height / 2;
+  if (roi.shape === "ellipse") return {...g, cx: x(g.cx), cy: y(g.cy), rx: g.rx * ratio, ry: g.ry * ratio};
+  if (roi.shape === "rect") return {...g, x: x(g.x), y: y(g.y), width: g.width * ratio, height: g.height * ratio};
+  return {vertices: g.vertices.map(([vx, vy]) => [x(vx), y(vy)])};
+}
+
 function pasteROI() {
   if (!clipboard || draft) return;
-  const {shape, geometry: source, cmPerPx, width, height} = clipboard;
-  const ratio = cmPerPx / grid().cm_per_px;
   const offset = ++clipboard.count * 12 * cssPixel();
-  const x = value => (value - width / 2) * ratio + imageWidth / 2;
-  const y = value => (value - height / 2) * ratio + imageHeight / 2;
-  let geometry, centerX, centerY;
-  if (shape === "ellipse") {
-    geometry = {...source, cx: x(source.cx), cy: y(source.cy), rx: source.rx * ratio, ry: source.ry * ratio};
-    ({cx: centerX, cy: centerY} = geometry);
-  } else if (shape === "rect") {
-    geometry = {...source, x: x(source.x), y: y(source.y), width: source.width * ratio, height: source.height * ratio};
-    centerX = geometry.x + geometry.width / 2;
-    centerY = geometry.y + geometry.height / 2;
-  } else {
-    geometry = {vertices: source.vertices.map(([vx, vy]) => [x(vx), y(vy)])};
-    centerX = geometry.vertices.reduce((sum, point) => sum + point[0], 0) / geometry.vertices.length;
-    centerY = geometry.vertices.reduce((sum, point) => sum + point[1], 0) / geometry.vertices.length;
-  }
+  const roi = clipboard.roi, geometry = convertGeometry(roi, clipboard.grid, grid());
+  const [centerX, centerY] = roiCenter({shape: roi.shape, geometry_px: geometry});
   const target = (value, size) => clamp(value + (value < size / 2 ? offset : -offset), size / 10, size * .9);
-  addROI(shape, moveGeometry({shape}, geometry, target(centerX, imageWidth) - centerX, target(centerY, imageHeight) - centerY));
+  addROI(roi.shape, moveGeometry(roi, geometry, target(centerX, imageWidth) - centerX, target(centerY, imageHeight) - centerY));
 }
 
 function duplicateROI(roi = selection()) {
@@ -1095,11 +1454,7 @@ function duplicateROI(roi = selection()) {
 
 function completePolygon() {
   if (!draft || draft.length < 3) return;
-  const area = draft.reduce((sum, [x, y], at) => {
-    const [nx, ny] = draft[(at + 1) % draft.length];
-    return sum + x * ny - nx * y;
-  }, 0);
-  if (Math.abs(area) < 1e-8) { note("多边形需要围成有效面积", "error"); return; }
+  if (polygonArea(draft) < 5e-9) { note("多边形需要围成有效面积", "error"); return; }
   const vertices = draft;
   draft = null;
   addROI("polygon", {vertices});
@@ -1112,12 +1467,15 @@ function cancelPolygon() {
 }
 
 function removeROI(id = selectedID) {
+  if (!sequence() || busy || draft || drag) return;
   const at = allROIs().findIndex(roi => roi.id === id);
-  if (at < 0 || draft) return;
+  if (at < 0) return;
+  const previous = captureHistory();
   allROIs().splice(at, 1);
   if (id === hoveredID) hoveredID = "";
   if (id === selectedID) selectedID = allROIs()[Math.min(at, allROIs().length - 1)]?.id || "";
-  changed();
+  showDragHUD();
+  recordEdit(previous);
   sidebar();
   paint();
   refreshMeasurement();
@@ -1128,8 +1486,114 @@ function showDragHUD(message = "") {
   $("dragHud").hidden = !message;
 }
 
+function polygonArea(vertices) {
+  return Math.abs(vertices.reduce((sum, [x, y], at) => {
+    const [nx, ny] = vertices[(at + 1) % vertices.length];
+    return sum + x * ny - nx * y;
+  }, 0)) / 2;
+}
+
+function sizeHUD(roi) {
+  const g = roi.geometry_px, cm = grid().cm_per_px;
+  let width, height, area;
+  if (roi.shape === "polygon") {
+    const xs = g.vertices.map(([x]) => x), ys = g.vertices.map(([, y]) => y);
+    width = Math.max(...xs) - Math.min(...xs);
+    height = Math.max(...ys) - Math.min(...ys);
+    area = polygonArea(g.vertices);
+  } else {
+    width = g.width ?? g.rx * 2;
+    height = g.height ?? g.ry * 2;
+    area = width * height * (roi.shape === "ellipse" ? Math.PI / 4 : 1);
+  }
+  return fixed(width, 1) + " × " + fixed(height, 1) + " px / " +
+    fixed(width * cm) + " × " + fixed(height * cm) + " cm / " + fixed(area * cm ** 2) + " cm²";
+}
+
+function markReviewed(roi) {
+  if (roi.source !== "manual") roi.source = "reviewed";
+}
+
+function copyFrame() {
+  const next = index + 1, current = data.sequences[next], target = frameGrid(next);
+  const previous = captureHistory([next]);
+  target.rois = allROIs().map(roi => {
+    const copy = {...roi, geometry_px: convertGeometry(roi, grid(), target), timepoint: current.timepoint};
+    markReviewed(copy);
+    return copy;
+  });
+  recordEdit(previous);
+  useSequence(next, selectedID);
+}
+
+function matchingSize(source, target, ratio) {
+  const g = source.geometry_px, existing = target.geometry_px;
+  const [cx, cy] = roiCenter(target);
+  if (target.shape === "ellipse") return {...existing, rx: g.rx * ratio, ry: g.ry * ratio};
+  if (target.shape === "rect") {
+    const width = g.width * ratio, height = g.height * ratio;
+    return {...existing, x: cx - width / 2, y: cy - height / 2, width, height};
+  }
+  const scale = ratio * Math.sqrt(polygonArea(g.vertices) / polygonArea(existing.vertices));
+  if (Math.abs(scale - 1) < 1e-10) return existing;
+  return {vertices: existing.vertices.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale])};
+}
+
+function syncSizes(indices) {
+  const roi = selection(), changes = new Map();
+  for (const at of indices) {
+    const target = frameGrid(at), ratio = grid().cm_per_px / target.cm_per_px;
+    for (const other of target.rois) {
+      if (other === roi || other.shape !== roi.shape || other.is_background !== roi.is_background) continue;
+      const geometry = matchingSize(roi, other, ratio);
+      if (JSON.stringify(geometry) === JSON.stringify(other.geometry_px)) continue;
+      if (!changes.has(at)) changes.set(at, []);
+      changes.get(at).push([other, geometry]);
+    }
+  }
+  if (!changes.size) { note("没有需要调整尺寸的同类 ROI"); return; }
+  const previous = captureHistory([...changes.keys()]);
+  for (const items of changes.values()) {
+    for (const [other, geometry] of items) {
+      other.geometry_px = geometry;
+      markReviewed(other);
+    }
+  }
+  recordEdit(previous);
+  paint();
+  if (changes.has(index)) refreshMeasurement();
+  if ([...changes.keys()].some(at => at !== index)) scheduleBatchQA();
+}
+
+async function resetSequence() {
+  busy = true;
+  buttons();
+  try {
+    const result = await api("/api/reset-sequence", {seq_id: sequence().seq_id});
+    const previous = captureHistory();
+    grid().rois = result.rois;
+    recordEdit(previous);
+    useSequence(index, selectedID, true);
+  } catch (error) {
+    note(error.message, "error");
+  } finally {
+    busy = false;
+    buttons();
+  }
+}
+
+function nudgeROI(roi, dx, dy, group) {
+  editFrames([index], () => {
+    roi.geometry_px = moveGeometry(roi, roi.geometry_px, dx, dy);
+    markReviewed(roi);
+  }, group);
+  showDragHUD(sizeHUD(roi));
+  paint();
+  scheduleMeasurement();
+}
+
 stage.addEventListener("pointerdown", event => {
-  if (!data || drag || pan || event.target.closest("button")) return;
+  if (!data?.loaded || busy || drag || pan || event.target.closest("button")) return;
   if (event.button === 1 || (event.button === 0 && spaceHeld)) {
     event.preventDefault();
     pan = {x: event.clientX - offsetX, y: event.clientY - offsetY, pointer: event.pointerId};
@@ -1154,11 +1618,13 @@ stage.addEventListener("pointerdown", event => {
   const handle = handleAtPoint(roi, x, y);
   if (!handle) roi = roiAtPoint(x, y);
   selectedID = roi?.id || "";
+  showDragHUD();
   hoveredID = selectedID;
   sidebar();
   paint();
   if (!roi) return;
-  drag = {roi, handle, startX: x, startY: y, original: structuredClone(roi.geometry_px), moved: false, pointer: event.pointerId};
+  drag = {roi, handle, startX: x, startY: y, original: structuredClone(roi.geometry_px), pointer: event.pointerId};
+  buttons();
   stage.setPointerCapture(event.pointerId);
   updateCursor(handle?.rotation ? "crosshair" : "grabbing");
 });
@@ -1184,7 +1650,7 @@ function resize(roi, g, handle, dx, dy) {
 }
 
 stage.addEventListener("pointermove", event => {
-  if (!data) return;
+  if (!data?.loaded || busy) return;
   if (pan) {
     if (event.pointerId !== pan.pointer) return;
     offsetX = event.clientX - pan.x;
@@ -1210,27 +1676,28 @@ stage.addEventListener("pointermove", event => {
   }
   const {roi, handle, original: g, startX, startY} = drag;
   const dx = x - startX, dy = y - startY;
-  if (!drag.moved && Math.hypot(dx, dy) < 0.5 * cssPixel()) return;
-  drag.moved = true;
+  if (!drag.previous) {
+    if (Math.hypot(dx, dy) < 0.5 * cssPixel()) return;
+    drag.previous = captureHistory();
+  }
+  let message = "";
   if (!handle) {
     roi.geometry_px = moveGeometry(roi, g, dx, dy);
-    showDragHUD("移动 Δx " + fixed(dx, 1) + " / Δy " + fixed(dy, 1) + " px");
+    message = "移动 " + fixed(dx, 1) + ", " + fixed(dy, 1) + " px";
   } else if (handle.rotation) {
     const [cx, cy] = roiCenter({shape: roi.shape, geometry_px: g});
     const delta = Math.atan2(y - cy, x - cx) - Math.atan2(startY - cy, startX - cx);
     const angle = ((g.angle_deg || 0) + delta * 180 / Math.PI + 540) % 360 - 180;
     roi.geometry_px = {...g, angle_deg: angle};
-    showDragHUD("旋转 " + fixed(angle, 1) + "°");
+    message = "旋转 " + fixed(angle, 1) + "°";
   } else if (handle.vertex !== undefined) {
     roi.geometry_px = {vertices: g.vertices.map(([vx, vy], at) => at === handle.vertex ? [vx + dx, vy + dy] : [vx, vy])};
     const [vx, vy] = roi.geometry_px.vertices[handle.vertex];
-    showDragHUD("顶点 " + fixed(vx, 1) + ", " + fixed(vy, 1) + " px");
+    message = "顶点 " + fixed(vx, 1) + ", " + fixed(vy, 1) + " px";
   } else {
     roi.geometry_px = resize(roi, g, handle, dx, dy);
-    const resized = roi.geometry_px;
-    const width = resized.width ?? resized.rx * 2, height = resized.height ?? resized.ry * 2;
-    showDragHUD("尺寸 " + fixed(width, 1) + " × " + fixed(height, 1) + " px");
   }
+  showDragHUD((message ? message + " / " : "") + sizeHUD(roi));
   paint();
 });
 
@@ -1240,12 +1707,18 @@ stage.addEventListener("pointerup", event => {
     updateCursor();
   }
   if (drag?.pointer !== event.pointerId) return;
-  if (drag.moved) {
-    if (drag.roi.source !== "manual") drag.roi.source = "reviewed";
-    changed();
+  const {roi, previous} = drag;
+  drag = null;
+  if (previous && roi.shape === "polygon" && polygonArea(roi.geometry_px.vertices) < 5e-9) {
+    roi.geometry_px = previous.frames[0].grid.rois.find(item => item.id === roi.id).geometry_px;
+    paint();
+    note("多边形需要围成有效面积", "error");
+  } else if (previous) {
+    markReviewed(roi);
+    recordEdit(previous);
     refreshMeasurement();
   }
-  drag = null;
+  buttons();
   showDragHUD();
   updateCursor();
 });
@@ -1261,23 +1734,26 @@ function cancelPointer(event) {
   showDragHUD();
   updateCursor();
   paint();
+  buttons();
 }
 stage.addEventListener("pointercancel", cancelPointer);
 stage.addEventListener("lostpointercapture", cancelPointer);
 stage.addEventListener("pointerleave", () => highlightROI());
 
-function applyDisplay(scale, resetDomain = true) {
+function applyDisplay(scale, resetDomain = true, group) {
   const current = sequence();
   if (Object.keys(scale).every(key => scale[key] === current.display[key])) {
     syncDisplay(resetDomain);
     return;
   }
-  for (const item of data.sequences.filter(item => item.channel === current.channel)) {
-    item.display = scale;
-    documentROIs.sequences[item.seq_id].display = scale;
-  }
+  const indices = unfilteredIndices().filter(at => data.sequences[at].channel === current.channel);
+  editFrames(indices, () => {
+    for (const at of indices) {
+      data.sequences[at].display = scale;
+      frameGrid(at).display = scale;
+    }
+  }, group);
   syncDisplay(resetDomain);
-  changed();
   ++renderRequest;
   clearTimeout(renderTimer);
   renderTimer = setTimeout(refreshImage, 140);
@@ -1302,7 +1778,7 @@ function slide(key, id, other, direction) {
   const {start, end, decode} = rangeDomain;
   const value = decode(start + (end - start) * position / 1000);
   const scale = {...sequence().display, [key]: value};
-  if (Number.isFinite(value) && scale.vmin < scale.vmax) applyDisplay(scale, false);
+  if (Number.isFinite(value) && scale.vmin < scale.vmax) applyDisplay(scale, false, id);
   else syncDisplay(false);
 }
 
@@ -1310,16 +1786,18 @@ for (const key of fields) {
   $(key).addEventListener("input", () => {
     const roi = selection();
     if (!roi) return;
-    roi[key] = key === "is_background" ? $(key).checked : $(key).value;
-    if (key === "is_background") roi.roi_type = "";
-    if (roi.source !== "manual") roi.source = "reviewed";
-    changed();
+    const value = key === "is_background" ? $(key).checked : $(key).value;
+    if (roi[key] === value) return;
+    editFrames([index], () => {
+      roi[key] = value;
+      if (key === "is_background") roi.roi_type = "";
+      markReviewed(roi);
+    }, key === "is_background" ? undefined : key);
     sidebar(false);
     paint();
-    ++measureRequest;
-    clearTimeout(measureTimer);
-    measureTimer = setTimeout(refreshMeasurement, 180);
+    scheduleMeasurement();
   });
+  $(key).addEventListener("blur", () => { editGroup = ""; });
 }
 
 document.querySelectorAll("[data-add]").forEach(button => button.addEventListener("click", () => {
@@ -1334,7 +1812,7 @@ document.querySelectorAll("[data-add]").forEach(button => button.addEventListene
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => {
   view = button.dataset.view;
   document.querySelectorAll("[data-view]").forEach(item => item.setAttribute("aria-pressed", item === button));
-  if (data) refreshImage();
+  if (data?.loaded) refreshImage();
 }));
 
 for (const id of ["vmin", "vmax"]) {
@@ -1347,13 +1825,27 @@ for (const id of ["vmin", "vmax"]) {
 $("colormap").addEventListener("change", () => applyDisplay({...sequence().display, colormap: $("colormap").value}));
 $("slideMin").addEventListener("input", () => slide("vmin", "slideMin", "slideMax", -1));
 $("slideMax").addEventListener("input", () => slide("vmax", "slideMax", "slideMin", 1));
+for (const id of ["slideMin", "slideMax"]) {
+  for (const action of ["change", "blur"]) $(id).addEventListener(action, () => { editGroup = ""; });
+}
 $("autoScale").addEventListener("click", () => {
   const {auto_display, display} = sequence();
   applyDisplay({...auto_display, colormap: display.colormap});
 });
 $("sequence").addEventListener("change", () => useSequence(Number($("sequence").value)));
-$("previous").addEventListener("click", () => useSequence(index - 1));
-$("next").addEventListener("click", () => useSequence(index + 1));
+$("previous").addEventListener("click", () => stepSequence(-1));
+$("next").addEventListener("click", () => stepSequence(1));
+$("qaOnly").addEventListener("change", () => {
+  const visible = visibleIndices();
+  if (visible.length && !visible.includes(index)) useSequence(visible[0]);
+  else syncNavigation();
+});
+$("undo").addEventListener("click", () => restoreHistory(undoStack, redoStack));
+$("redo").addEventListener("click", () => restoreHistory(redoStack, undoStack));
+$("copyFrame").addEventListener("click", copyFrame);
+$("syncFrame").addEventListener("click", () => syncSizes([index]));
+$("syncBatch").addEventListener("click", () => syncSizes(unfilteredIndices()));
+$("resetSequence").addEventListener("click", resetSequence);
 $("remove").addEventListener("click", () => removeROI());
 $("cancelPolygon").addEventListener("click", cancelPolygon);
 $("copyCanvas").addEventListener("click", () => duplicateROI());
@@ -1376,19 +1868,40 @@ function setShortcutPopover(open) {
   shortcutHelp.setAttribute("aria-expanded", open);
 }
 
-shortcutHelp.addEventListener("click", () => setShortcutPopover(shortcutPopover.hidden));
+function setExportMenu(open) {
+  exportMenu.hidden = !open;
+  exportMenuButton.setAttribute("aria-expanded", open);
+}
+
+shortcutHelp.addEventListener("click", () => {
+  setExportMenu(false);
+  setShortcutPopover(shortcutPopover.hidden);
+});
+exportMenuButton.addEventListener("click", () => {
+  setShortcutPopover(false);
+  setExportMenu(exportMenu.hidden);
+});
 document.addEventListener("click", event => {
   if (!shortcutPopover.hidden && !shortcutHelp.contains(event.target) && !shortcutPopover.contains(event.target)) {
     setShortcutPopover(false);
   }
+  if (!exportMenu.hidden && !exportMenuButton.contains(event.target) && !exportMenu.contains(event.target)) {
+    setExportMenu(false);
+  }
 });
 
 window.addEventListener("keydown", event => {
+  if (importDialog.open || previewDialog.open || event.isComposing) return;
   const key = event.key.toLowerCase();
-  if (key === "escape" && !shortcutPopover.hidden) {
+  if (key === "escape" && (!shortcutPopover.hidden || !exportMenu.hidden)) {
     event.preventDefault();
-    setShortcutPopover(false);
-    shortcutHelp.focus();
+    if (!shortcutPopover.hidden) {
+      setShortcutPopover(false);
+      shortcutHelp.focus();
+    } else {
+      setExportMenu(false);
+      exportMenuButton.focus();
+    }
     return;
   }
   const command = (event.ctrlKey || event.metaKey) && !event.altKey;
@@ -1400,14 +1913,27 @@ window.addEventListener("keydown", event => {
     }
     return;
   }
-  if (!data || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
+  if (!data?.loaded || busy || drag || event.target.closest?.("input:not([type=checkbox]), select, textarea, [contenteditable]")) return;
   if (command) {
-    if (key === "c" && copyROI()) event.preventDefault();
-    if (key === "v" && clipboard && !draft) { event.preventDefault(); pasteROI(); }
+    if (key === "z" || key === "y") {
+      event.preventDefault();
+      const redo = key === "y" || event.shiftKey;
+      restoreHistory(redo ? redoStack : undoStack, redo ? undoStack : redoStack);
+    } else if (key === "c" && copyROI()) event.preventDefault();
+    else if (key === "v" && clipboard && !draft) { event.preventDefault(); pasteROI(); }
     return;
   }
+  const roi = selection();
+  const previous = event.altKey ? key === "arrowleft" : key === "[" || key === "pageup" || (key === "arrowleft" && !roi);
+  const next = event.altKey ? key === "arrowright" : key === "]" || key === "pagedown" || (key === "arrowright" && !roi);
+  if (previous || next) { event.preventDefault(); stepSequence(previous ? -1 : 1); return; }
   if (event.altKey) return;
-  if (key === " " && event.target.tagName !== "BUTTON") {
+  if (roi && !draft && Object.hasOwn(arrowDirections, key)) {
+    event.preventDefault();
+    const [dx, dy] = arrowDirections[key], step = event.shiftKey ? 5 : 1;
+    if (!event.repeat) editGroup = "";
+    nudgeROI(roi, dx * step, dy * step, "nudge:" + key + ":" + step);
+  } else if (key === " " && event.target.tagName !== "BUTTON") {
     event.preventDefault();
     spaceHeld = true;
     updateCursor();
@@ -1416,8 +1942,6 @@ window.addEventListener("keydown", event => {
     completePolygon();
   } else if (key === "escape" && draft) cancelPolygon();
   else if (key === "delete" || key === "backspace") { event.preventDefault(); removeROI(); }
-  else if (key === "arrowleft") { event.preventDefault(); useSequence(index - 1); }
-  else if (key === "arrowright") { event.preventDefault(); useSequence(index + 1); }
   else if (key === "l" && !event.repeat) toggleLabels();
   else if (key === "0") resetViewport();
 });
@@ -1433,70 +1957,426 @@ window.addEventListener("beforeunload", event => {
   if (dirty) { event.preventDefault(); event.returnValue = ""; }
 });
 new ResizeObserver(() => {
-  if (data && fitted) resetViewport();
-  else if (data) positionCanvas();
+  if (data?.loaded && fitted) resetViewport();
+  else if (data?.loaded) positionCanvas();
 }).observe(stage);
 
-async function writeResult(recompute) {
-  if (!$("vmax").reportValidity()) return;
-  if (recompute && dirty) return;
+async function runOutput(action, onError = error => note(error.message, "error")) {
+  if (!data?.loaded || busy || draft || drag) return;
   busy = true;
   buttons();
-  const editsAtStart = editCount;
   try {
-    if (recompute) {
-      note("正在重算并更新图表", "pending");
-      const result = await api("/api/recompute", {});
-      note("已生成 " + result.path + "（" + result.rois + " 个 ROI）", "success");
-    } else {
-      note("正在保存复核", "pending");
-      const result = await api("/api/save", documentROIs);
-      dirty = editCount !== editsAtStart;
-      saved = true;
-      note(dirty ? "已保存此前版本，当前修改待保存" : "已保存 " + result.path, dirty ? "pending" : "success");
-    }
+    await action();
   } catch (error) {
-    note(error.message, "error");
+    onError(error);
   } finally {
     busy = false;
     buttons();
   }
 }
-$("save").addEventListener("click", () => writeResult(false));
-$("recompute").addEventListener("click", () => writeResult(true));
-$("exportLivingImage").addEventListener("click", async () => {
+
+function writeResult(recompute) {
   if (!$("vmax").reportValidity()) return;
-  busy = true;
-  buttons();
-  try {
-    note("正在导出 Living Image 副本", "pending");
+  return runOutput(async () => {
+    note("正在保存复核", "pending");
+    const savedResult = await api("/api/save", documentROIs);
+    savedRevision = revision;
+    savedFrames = [...frameRevisions];
+    saved = true;
+    dirty = false;
+    syncNavigation();
+    note("已保存 " + savedResult.path, "success");
+    if (!recompute) return;
+    note("已保存复核，正在生成终版图表", "pending");
+    const result = await api("/api/recompute", {});
+    note("已生成 " + result.path + "（" + result.rois + " 个 ROI）", "success");
+  });
+}
+
+function exportLivingImage() {
+  if (!$("vmax").reportValidity()) return;
+  return runOutput(async () => {
+    note("正在导出 Living Image 复核副本", "pending");
     const result = await api("/api/export-living-image", documentROIs);
-    note("已导出", "success");
+    note("已导出 Living Image 复核副本（" + result.sequences + " 个序列）", "success");
     $("status").title = result.path;
-  } catch (error) {
+  });
+}
+
+function openOutput() {
+  return runOutput(async () => {
+    const result = await api("/api/open-output-dir", {});
+    note("已打开输出文件夹", "success");
+    $("status").title = result.path;
+  });
+}
+
+function dialogMessage(id, message = "", tone = "neutral") {
+  $(id).textContent = message;
+  $(id).dataset.tone = tone;
+}
+
+function exportXlsx() {
+  if (!$("vmax").reportValidity()) return;
+  return runOutput(async () => {
+    note("正在生成 Excel", "pending");
+    if (previewDialog.open) dialogMessage("previewMessage", "正在生成 Excel…");
+    const response = await apiResponse("/api/export-xlsx", documentROIs);
+    const filename = /filename="([^"]+)"/i.exec(response.headers.get("Content-Disposition"))?.[1] || "roi_measurements_export.xlsx";
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = filename;
+    (previewDialog.open ? previewDialog : document.body).append(link);
+    link.click();
+    const url = link.href;
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    note("已导出 " + filename, "success");
+    const savedPath = response.headers.get("X-Saved-Path");
+    if (savedPath) $("status").title = decodeURIComponent(savedPath);
+    if (previewDialog.open) dialogMessage("previewMessage", "已导出 " + filename);
+  }, error => {
     note(error.message, "error");
-  } finally {
-    busy = false;
-    buttons();
+    if (previewDialog.open) dialogMessage("previewMessage", error.message, "error");
+  });
+}
+
+function previewValue(value) {
+  if (value == null) return "—";
+  if (typeof value === "boolean") return value ? "是" : "否";
+  if (Array.isArray(value)) return value.join(", ");
+  if (typeof value === "number" && !Number.isInteger(value)) return String(Number(value.toPrecision(7)));
+  return String(value);
+}
+
+function renderPreview() {
+  const table = $("previewTable"), source = preview[previewTableName];
+  const columns = Object.keys(source[0] || {});
+  const isMeasurements = previewTableName === "measurements";
+  $("previewFilterLabel").hidden = !isMeasurements;
+  const filter = $("previewFilter").value;
+  let rows = source;
+  if (isMeasurements && filter === "sample") rows = source.filter(row => !row.is_background);
+  if (isMeasurements && filter === "issues") {
+    const issues = new Map();
+    for (const flag of preview.qa_notes) {
+      if (flag.severity === "info") continue;
+      if (!issues.has(flag.seq_id)) issues.set(flag.seq_id, new Set());
+      issues.get(flag.seq_id).add(flag.roi_id);
+    }
+    rows = source.filter(row => !row.label.trim() || issues.get(row.seq_id)?.has("") || issues.get(row.seq_id)?.has(row.roi_id));
   }
+  $("previewStats").textContent = "显示 " + rows.length + " / " + source.length + " 行";
+  if (!rows.length) $("previewStats").textContent += "，当前没有符合条件的记录";
+  table.replaceChildren();
+  if (!columns.length) return;
+  const headings = table.createTHead().insertRow(), body = table.createTBody();
+  for (const key of columns) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = key;
+    headings.append(cell);
+  }
+  for (const row of rows) {
+    const line = body.insertRow();
+    for (const key of columns) {
+      const cell = line.insertCell(), value = previewValue(row[key]);
+      cell.textContent = value;
+      cell.title = Array.isArray(row[key]) ? value : String(row[key] ?? value);
+      if (key !== "seq_id" || !row.seq_id) continue;
+      const jump = document.createElement("button");
+      jump.className = "preview-jump";
+      jump.textContent = value;
+      cell.replaceChildren(jump);
+      line.dataset.jump = "";
+      line.addEventListener("click", () => {
+        if (busy) return;
+        const at = data.sequences.findIndex(item => item.seq_id === row.seq_id);
+        if (at < 0) return;
+        previewDialog.close();
+        if (!visibleIndices().includes(at)) $("qaOnly").checked = false;
+        useSequence(at, row.roi_id || undefined);
+      });
+    }
+  }
+}
+
+function choosePreviewTable(name) {
+  previewTableName = name;
+  document.querySelectorAll("[data-table]").forEach(button => {
+    button.setAttribute("aria-pressed", button.dataset.table === name);
+  });
+  renderPreview();
+}
+
+function openPreview() {
+  if (!$("vmax").reportValidity()) return;
+  preview = null;
+  return runOutput(async () => {
+    $("previewStats").textContent = "";
+    $("previewControls").hidden = $("previewScroll").hidden = true;
+    dialogMessage("previewMessage", "正在试算当前批次的 ROI…");
+    previewDialog.showModal();
+    preview = await api("/api/quantify-all", documentROIs);
+    setBatchQA(preview.qa_notes);
+    $("previewFilter").value = "all";
+    choosePreviewTable("measurements");
+    $("previewControls").hidden = $("previewScroll").hidden = false;
+    dialogMessage("previewMessage");
+  }, error => dialogMessage("previewMessage", error.message, "error"));
+}
+
+for (const [id, action] of Object.entries({
+  exportXlsx, previewAll: openPreview, exportLivingImage, recompute: () => writeResult(true), openOutput
+})) {
+  $(id).addEventListener("click", () => {
+    setExportMenu(false);
+    exportMenuButton.focus();
+    action();
+  });
+}
+$("save").addEventListener("click", () => writeResult(false));
+$("openStatusOutput").addEventListener("click", openOutput);
+$("closePreview").addEventListener("click", () => previewDialog.close());
+$("previewExport").addEventListener("click", exportXlsx);
+$("previewFilter").addEventListener("change", renderPreview);
+document.querySelectorAll("[data-table]").forEach(button => {
+  button.addEventListener("click", () => choosePreviewTable(button.dataset.table));
 });
+
+function updateImportControls() {
+  for (const id of ["dataTab", "closeImport", "directoryPath", "browseData", "preset", "requestedOutput",
+    "skipErrors", "roiPath", "browseJSON", "browseROI"]) $(id).disabled = importBusy;
+  $("roiTab").disabled = importBusy || !data?.loaded;
+  $("inspectDirectory").disabled = importBusy || !$("directoryPath").value.trim();
+  const approved = inspection?.compliant || (inspection?.can_skip_errors && $("skipErrors").checked);
+  $("loadDirectory").disabled = importBusy || !approved;
+  $("importROIs").disabled = importBusy || !data?.loaded || !$("roiPath").value.trim();
+}
+
+function setImportTab(tab) {
+  importTab = tab;
+  const isData = tab === "data";
+  $("dataTab").setAttribute("aria-selected", isData);
+  $("roiTab").setAttribute("aria-selected", !isData);
+  $("dataTab").tabIndex = isData ? 0 : -1;
+  $("roiTab").tabIndex = isData ? -1 : 0;
+  for (const id of ["dataImport", "inspectDirectory", "loadDirectory"]) $(id).hidden = !isData;
+  for (const id of ["roiImport", "importROIs"]) $(id).hidden = isData;
+  dialogMessage("importMessage");
+  updateImportControls();
+}
+
+function openImport() {
+  if (!data || busy || draft || drag) return;
+  setExportMenu(false);
+  setShortcutPopover(false);
+  setImportTab("data");
+  importDialog.showModal();
+  $("directoryPath").focus();
+}
+
+function clearInspection() {
+  inspection = null;
+  $("inspectionReport").hidden = $("skipErrorsControl").hidden = true;
+  $("skipErrors").checked = false;
+  $("outputSettings").hidden = false;
+  dialogMessage("importMessage");
+  updateImportControls();
+}
+
+function showPresetDescription() {
+  const selected = data.presets.find(item => item.id === $("preset").value);
+  $("presetDescription").textContent = selected?.description || "根据采集标签或结果目录记录识别，也可以手动指定预设。";
+}
+
+function directoryRequest() {
+  return {path: $("directoryPath").value.trim(), preset: $("preset").value,
+    output_dir: $("requestedOutput").value.trim()};
+}
+
+function showInspection(report) {
+  const panel = $("inspectionReport"), title = document.createElement("h3"), facts = document.createElement("dl");
+  const canLoad = report.compliant || (report.can_skip_errors && $("skipErrors").checked);
+  title.textContent = canLoad ? "体检通过，可以载入" : "体检发现问题";
+  facts.className = "report-facts";
+  const preset = data.presets.find(item => item.id === report.assay)?.name || report.assay;
+  const channels = report.channels.map(item => {
+    const wavelengths = [item.excitation_nm, item.emission_nm].filter(value => value != null).join("/");
+    return item.quantity + (wavelengths ? " " + wavelengths + " nm" : "") +
+      "（" + unit(item.unit) + "，" + item.n_sequences + " 个序列）";
+  });
+  const kind = {raw_ivis_dir: "原始采集目录", result_dir: "结果目录", invalid: "无法识别"}[report.kind];
+  for (const [label, value] of [
+    ["输入目录", report.resolved_path], ["目录类型", kind], ["分析预设", preset],
+    ["序列体检", report.n_ready + " / " + report.n_sequences + " 通过，" + report.n_errors + " 个异常，" + report.n_warnings + " 条 QC 提醒"],
+    ["定标通道", channels.join(" / ")], ["输出目录", report.output_dir],
+    ["现有 ROI", report.has_existing_rois ? "将沿用目录中的 ROI" : "载入时生成自动提议"]
+  ]) {
+    if (!value) continue;
+    const term = document.createElement("dt"), detail = document.createElement("dd");
+    term.textContent = label;
+    detail.textContent = value;
+    facts.append(term, detail);
+  }
+  panel.replaceChildren(title, facts);
+  for (const [messages, style] of [
+    [report.blockers, "blockers"], [report.errors.map(item => item.error), "blockers"],
+    [report.warnings.map(item => item.seq_id + " / " + (qaLabels[item.code] || item.code) + " / " + item.detail), "warnings"]
+  ]) {
+    if (!messages.length) continue;
+    const list = document.createElement("ul");
+    list.className = style;
+    for (const message of messages) {
+      const item = document.createElement("li");
+      item.textContent = message;
+      list.append(item);
+    }
+    panel.append(list);
+  }
+  panel.hidden = false;
+  $("skipErrorsControl").hidden = !report.can_skip_errors;
+  $("outputSettings").hidden = report.kind === "result_dir" && !$("requestedOutput").value.trim();
+}
+
+async function runImport(action) {
+  if (importBusy) return;
+  importBusy = true;
+  updateImportControls();
+  dialogMessage("importMessage");
+  try {
+    await action();
+  } catch (error) {
+    dialogMessage("importMessage", error.message, "error");
+  } finally {
+    importBusy = false;
+    updateImportControls();
+  }
+}
+
+async function checkDirectory() {
+  clearInspection();
+  dialogMessage("importMessage", "正在检查采集目录、定标和输出位置…");
+  inspection = await api("/api/inspect-directory", directoryRequest());
+  showInspection(inspection);
+  dialogMessage("importMessage");
+}
+
+function browseImport(id, kind) {
+  return runImport(async () => {
+    const input = $(id);
+    const result = await api("/api/browse-directory", {path: input.value, kind});
+    if (!result.available) {
+      dialogMessage("importMessage", "系统选择器不可用，请直接输入路径。", "error");
+    } else if (!result.cancelled) {
+      input.value = result.path;
+      if (id === "directoryPath") await checkDirectory();
+    }
+  });
+}
+
+function loadDirectory() {
+  if (dirty && !confirm("当前批次有未保存的修改。确认切换批次？")) return;
+  return runImport(async () => {
+    dialogMessage("importMessage", "正在载入序列并准备 ROI…");
+    const state = await api("/api/load-directory", {
+      ...directoryRequest(), output_dir: inspection.output_dir, skip_invalid: $("skipErrors").checked
+    });
+    importDialog.close();
+    showWorkspace(state);
+    $("directoryPath").value = $("requestedOutput").value = $("roiPath").value = "";
+    clearInspection();
+  });
+}
+
+function importROIs() {
+  return runImport(async () => {
+    dialogMessage("importMessage", "正在检查并导入 ROI…");
+    const previous = captureHistory(unfilteredIndices());
+    const state = await api("/api/import-rois", {path: $("roiPath").value.trim()});
+    data = state;
+    documentROIs = state.rois;
+    importDialog.close();
+    recordEdit(previous);
+    useSequence(index, selectedID, true);
+    note("已导入 ROI，待保存复核", "pending");
+  });
+}
+
+for (const id of ["openImport", "emptyImport"]) $(id).addEventListener("click", openImport);
+$("closeImport").addEventListener("click", () => importDialog.close());
+importDialog.addEventListener("cancel", event => { if (importBusy) event.preventDefault(); });
+$("dataTab").addEventListener("click", () => setImportTab("data"));
+$("roiTab").addEventListener("click", () => setImportTab("roi"));
+$("dataTab").parentElement.addEventListener("keydown", event => {
+  if (importBusy || !data?.loaded || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  event.preventDefault();
+  setImportTab(importTab === "data" ? "roi" : "data");
+  $(importTab === "data" ? "dataTab" : "roiTab").focus();
+});
+for (const id of ["directoryPath", "requestedOutput"]) $(id).addEventListener("input", clearInspection);
+$("roiPath").addEventListener("input", () => { dialogMessage("importMessage"); updateImportControls(); });
+$("preset").addEventListener("change", () => { clearInspection(); showPresetDescription(); });
+$("skipErrors").addEventListener("change", () => { showInspection(inspection); updateImportControls(); });
+$("browseData").addEventListener("click", () => browseImport("directoryPath", "directory"));
+$("browseJSON").addEventListener("click", () => browseImport("roiPath", "json"));
+$("browseROI").addEventListener("click", () => browseImport("roiPath", "directory"));
+$("inspectDirectory").addEventListener("click", () => runImport(checkDirectory));
+$("loadDirectory").addEventListener("click", loadDirectory);
+$("importROIs").addEventListener("click", importROIs);
+for (const [input, button] of [["directoryPath", "inspectDirectory"], ["requestedOutput", "inspectDirectory"], ["roiPath", "importROIs"]]) {
+  $(input).addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); $(button).click(); }
+  });
+}
+
+function showWorkspace(state) {
+  clearTimeout(batchQATimer);
+  clearTimeout(renderTimer);
+  clearTimeout(measureTimer);
+  ++renderRequest;
+  ++measureRequest;
+  data = state;
+  documentROIs = state.rois;
+  saved = state.has_saved;
+  dirty = false;
+  revision = nextRevision = savedRevision = 0;
+  undoStack.length = redoStack.length = 0;
+  frameRevisions = state.sequences.map(() => 0);
+  savedFrames = state.sequences.map(item => item.reviewed ? 0 : null);
+  clipboard = preview = null;
+  index = 0;
+  $("qaOnly").checked = false;
+  $("emptyWorkspace").hidden = state.loaded;
+  for (const id of ["workspace", "batchNav", "viewZone", "historyControls", "exportControls", "openStatusOutput"]) $(id).hidden = !state.loaded;
+  const path = state.session?.output_dir || "";
+  $("sessionPath").textContent = $("sessionPath").title = path;
+  if (!state.loaded) {
+    note("请选择数据目录");
+    buttons();
+    return;
+  }
+  for (const id of ["vmin", "vmax", "colormap", "slideMin", "slideMax", "autoScale", "fitCanvas",
+    "actualSize", "toggleLabels"]) $(id).disabled = false;
+  useSequence(0);
+  const skipped = state.session.skipped_seq_ids.length;
+  note(skipped ? "已载入 " + state.sequences.length + " 个序列，跳过 " + skipped + " 个异常序列" :
+    saved ? "已载入复核版本" : "已载入 " + state.sequences.length + " 个序列", "success");
+}
 
 async function start() {
   try {
-    data = await api("/api/state");
-    documentROIs = data.rois;
-    saved = data.has_saved;
-    data.sequences.forEach((current, at) => {
-      const timepoint = current.timepoint ? " (" + current.timepoint + ")" : "";
-      const group = current.group ? " [" + current.group + "]" : "";
-      const label = current.seq_id + timepoint + group;
-      $("sequence").add(new Option(label, at));
-    });
-    Object.keys(data.color_tables).forEach(name => $("colormap").add(new Option(name, name)));
-    for (const id of ["sequence", "vmin", "vmax", "colormap", "slideMin", "slideMax",
-      "autoScale", "fitCanvas", "actualSize", "toggleLabels"]) $(id).disabled = false;
-    useSequence(0);
-    note(saved ? "已加载复核版本" : "就绪");
+    const state = await api("/api/state");
+    $("preset").add(new Option("自动识别", ""));
+    for (const item of state.presets) $("preset").add(new Option(item.name, item.id));
+    for (const name of Object.keys(state.color_tables)) $("colormap").add(new Option(name, name));
+    showWorkspace(state);
+    showPresetDescription();
+    if (!state.loaded && state.initial_path) {
+      $("directoryPath").value = state.initial_path;
+      openImport();
+      await runImport(checkDirectory);
+    }
   } catch (error) {
     note("初始化失败：" + error.message, "error");
   }

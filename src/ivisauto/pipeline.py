@@ -18,7 +18,7 @@ from .living_image_adapter import export_living_image_copy
 from .plotting import plot_montage, plot_organ_distribution, plot_preview, plot_timecourse, shared_limits
 from .quantify import quantify_rois, validate_roi_grid
 from .reporting import biological_observations, qa_notes, sequence_metadata, summarize, write_reports
-from .roi_schema import DisplayLimits, ROISet, save_rois, write_json
+from .roi_schema import DisplayLimits, ROISet, encode_rois, save_rois, write_json
 from .segmentation import propose_rois
 
 
@@ -91,7 +91,8 @@ def staged_outputs(target: Path, sequences: list[Sequence]):
 
 
 def inspect_sequences(
-    sequences: list[Sequence], config: AssayConfig, output_path: Path | None = None,
+    sequences: list[Sequence], config: AssayConfig, output_path: Path | None = None, *,
+    ready_frames: list[Frame] | None = None,
 ) -> dict:
     metadata, errors, notes = [], [], []
     for sequence in sequences:
@@ -102,6 +103,8 @@ def inspect_sequences(
         else:
             metadata.append(sequence_metadata(sequence, frame.calibrated))
             notes.extend(qa_notes(sequence, frame.calibrated, [], [], check_rois=False))
+            if ready_frames is not None:
+                ready_frames.append(frame)
     report = {"assay": config.assay, "sequences": metadata, "errors": errors, "qa_notes": notes,
               "n_sequences": len(sequences), "n_ready": len(metadata)}
     if output_path is not None:
@@ -179,6 +182,44 @@ def _write_editor_launcher(directory: Path, config_path: Path | None) -> None:
     (directory / "打开ROI微调器.bat").write_text(launcher, encoding="utf-8", newline="\r\n")
 
 
+def initialize_review_batch(
+    output_dir: Path, inputs: list[Sequence], frames: list[Frame],
+    rois: dict[str, ROISet], config: AssayConfig, config_path: Path | None,
+) -> None:
+    output_dir = ensure_output_outside_inputs(output_dir, inputs, protect_ancestors=True)
+    # Reserve a fresh directory before staging, including when another editor selects the same name.
+    output_dir.mkdir(parents=True, exist_ok=False)
+    try:
+        with staged_outputs(output_dir, inputs) as staging:
+            write_sample_sheet(staging / "sample_sheet.csv", (frame.sequence for frame in frames))
+            _write_editor_launcher(staging, config_path)
+            write_json(staging / "rois.json", {**encode_rois(rois), "assay": config.assay, "mode": config.mode})
+    except (OSError, ValueError):
+        if not any(output_dir.iterdir()):
+            output_dir.rmdir()
+        raise
+
+
+def quantify_frame(frame: Frame, roi_set: ROISet, config: AssayConfig,
+                   segmentation_notes: list[str] | None = None) -> tuple[list[dict], list[dict]]:
+    sequence, image = frame.sequence, frame.calibrated
+    rows = quantify_rois(sequence.seq_id, image, roi_set)
+    notes = qa_notes(sequence, image, rows, segmentation_notes or [])
+    if config.mode != "in_vivo_multi_mouse":
+        notes.extend({
+            "seq_id": sequence.seq_id, "roi_id": row["roi_id"], "severity": "review",
+            "code": "missing_organ_label", "detail": "Enter the organ name before organ summaries.",
+        } for row in rows if not row["is_background"] and not row["organ"])
+    return rows, notes
+
+
+def summarize_measurements(measurements: list[dict], repeats: set[str],
+                           config: AssayConfig) -> tuple[list[dict], list[dict], list[dict]]:
+    observations = biological_observations(measurements, repeats)
+    live = summarize(observations, organ=False) if config.mode == "in_vivo_multi_mouse" else []
+    return observations, live, summarize(observations, organ=True)
+
+
 def run_analysis(
     frames: list[Frame], config: AssayConfig, output_dir: Path,
     document: dict[str, ROISet] | None = None, *, preview: bool = False,
@@ -211,13 +252,8 @@ def run_analysis(
             sequence, image = frame.sequence, frame.calibrated
             limits = display[image.channel]
             roi_set = rois[sequence.seq_id]
-            rows = quantify_rois(sequence.seq_id, image, roi_set)
-            notes.extend(qa_notes(sequence, image, rows, hints.get(sequence.seq_id, [])))
-            if config.mode != "in_vivo_multi_mouse":
-                notes.extend({
-                    "seq_id": sequence.seq_id, "roi_id": row["roi_id"], "severity": "review",
-                    "code": "missing_organ_label", "detail": "Enter the organ name before organ summaries.",
-                } for row in rows if not row["is_background"] and not row["organ"])
+            rows, frame_notes = quantify_frame(frame, roi_set, config, hints.get(sequence.seq_id))
+            notes.extend(frame_notes)
             measurements.extend(rows)
             path = f"figures/qa/{_sequence_filename(sequence.seq_id)}"
             plot_preview(staging / path, frame, roi_set, rows, limits, config.plotting)
@@ -228,9 +264,7 @@ def run_analysis(
             save_rois(staging / "rois.json", rois)
             write_json(staging / "preview.json", audit)
         else:
-            observations = biological_observations(measurements, set(audit["excluded_repeat_seq_ids"]))
-            live = summarize(observations, organ=False) if config.mode == "in_vivo_multi_mouse" else []
-            organs = summarize(observations, organ=True)
+            observations, live, organs = summarize_measurements(measurements, set(audit["excluded_repeat_seq_ids"]), config)
             _batch_figures(staging, frames, rois, config, display, live, observations, figures)
             write_reports(staging, metadata, measurements, live, organs, notes, rois, audit)
     return audit

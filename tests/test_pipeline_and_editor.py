@@ -4,13 +4,15 @@ import os
 import subprocess
 import sys
 from contextlib import contextmanager
+from copy import deepcopy
+from html.parser import HTMLParser
 from io import BytesIO
 from pathlib import Path
 from queue import Queue
-from shutil import copyfile
+from shutil import copyfile, which
 from threading import Thread
 from urllib.error import HTTPError
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, unquote, urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
 import numpy as np
@@ -22,6 +24,7 @@ from PIL import Image
 from ivisauto.config import ASSAYS, load_config, preset_path
 from ivisauto.io_ivis import parse_metadata, scan_sequences
 from ivisauto.pipeline import prepare_frame, run_analysis, staged_outputs
+from ivisauto.web_editor import create_server
 
 from conftest import paint_scene
 
@@ -68,6 +71,18 @@ def editor(*arguments):
             reader.join(timeout=5)
 
 
+@contextmanager
+def local_editor(workspace, **options):
+    with create_server(workspace_root=workspace, **options) as server:
+        thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+        thread.start()
+        try:
+            yield f"127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
 def request(address, path, body=None, headers=None):
     headers = dict(headers or {})
     data = None
@@ -77,9 +92,28 @@ def request(address, path, body=None, headers=None):
     return OPENER.open(Request("http://" + address + path, data=data, headers=headers), timeout=35)
 
 
-def http_json(address, path, body=None):
-    with request(address, path, body) as response:
+def http_json(address, path, body=None, headers=None):
+    with request(address, path, body, headers) as response:
         return json.load(response)
+
+
+def assert_api_error(address, path, body, status, message, headers=None):
+    with pytest.raises(HTTPError) as captured:
+        http_json(address, path, body, headers)
+    with captured.value as response:
+        assert response.code == status
+        assert message in json.load(response)["error"]
+
+
+def load_directory(address, raw, output, **options):
+    return http_json(address, "/api/load-directory", {"path": str(raw), "output_dir": str(output), **options})
+
+
+@pytest.fixture
+def loaded_editor(live_batch, tmp_path):
+    output = tmp_path / "复核 output"
+    with local_editor(tmp_path) as address:
+        yield address, load_directory(address, live_batch, output), output
 
 
 def read_json(path):
@@ -152,12 +186,7 @@ def test_cli_and_all_editor_routes(live_batch, tmp_path):
         with request(address, "/") as response:
             assert "text/html" in response.headers["Content-Type"]
             html = response.read().decode("utf-8")
-            assert "ROI 复核" in html and "<canvas" in html and "pointermove" in html
-            assert "·" not in html
-            assert "导出 Living Image 复核副本" in html
-            for name in ("fitCanvas", "actualSize", "copyCanvas", "slideMin", "slideMax", "autoScale", "totalValue", "avgValue"):
-                assert f'id="{name}"' in html
-            assert "<script src" not in html
+            assert html == (PROJECT / "src/ivisauto/_editor.html").read_bytes().decode("utf-8")
 
         state = http_json(address, "/api/state")
         assert len(state["sequences"]) == 3 and not state["has_saved"]
@@ -256,6 +285,362 @@ def test_cli_and_all_editor_routes(live_batch, tmp_path):
     assert original == {file: file.read_bytes() for file in live_batch.rglob("*") if file.is_file()}
 
 
+@pytest.mark.parametrize("prefill", [False, True])
+def test_editor_starts_empty(tmp_path, prefill):
+    initial = tmp_path / "原始批次"
+    initial.mkdir()
+    options = ["--initial-path", initial.name] if prefill else []
+    with editor("--workspace-root", tmp_path, *options) as address:
+        state = http_json(address, "/api/state")
+        assert state["loaded"] is False and state["has_saved"] is False
+        assert state["session"] is None and state["sequences"] == []
+        assert state["rois"] == {"version": 1, "sequences": {}}
+        assert state["workspace_root"] == str(tmp_path)
+        assert state["initial_path"] == (str(initial) if prefill else None)
+        assert {item["id"] for item in state["presets"]} == set(ASSAYS)
+        assert set(state["color_tables"]) == {"YellowHot", "ReverseRainbow", "Inferno"}
+        assert_api_error(address, "/api/quantify-all", {}, 400, "Load an IVIS directory first")
+    assert list(tmp_path.iterdir()) == [initial]
+
+
+@pytest.mark.parametrize("outcome,kind", [("cancelled", "directory"), ("selected", "json"), ("unavailable", "directory")])
+def test_browse_directory_reports_native_picker_outcomes(tmp_path, monkeypatch, outcome, kind):
+    folder = tmp_path / "采集目录"
+    folder.mkdir()
+    chosen = folder / "复核 ROI.json"
+    chosen.touch()
+    calls = []
+
+    def pick(initial_dir, requested_kind):
+        calls.append((initial_dir, requested_kind))
+        if outcome == "unavailable":
+            raise OSError("no native picker")
+        return chosen if outcome == "selected" else None
+
+    monkeypatch.setattr("ivisauto.web_editor.browse_directory", pick)
+    with local_editor(tmp_path, initial_path=folder) as address:
+        body = {"kind": kind, **({"path": str(chosen)} if kind == "json" else {})}
+        assert http_json(address, "/api/browse-directory", body) == {
+            "path": str(chosen) if outcome == "selected" else None,
+            "cancelled": outcome == "cancelled", "available": outcome != "unavailable",
+        }
+        assert_api_error(address, "/api/browse-directory", {"kind": "image"}, 400, "Choose a directory or a JSON file")
+    assert calls == [(folder, kind)]
+
+
+def test_inspect_directory_recognizes_raw_result_and_invalid_paths(live_batch, tmp_path):
+    with local_editor(tmp_path) as address:
+        report = http_json(address, "/api/inspect-directory", {"path": live_batch.name})
+        assert report["compliant"] and report["kind"] == "raw_ivis_dir"
+        assert report["resolved_path"] == str(live_batch)
+        assert report["detected_preset"] == report["assay"] == "in_vivo_fluorescence_dir"
+        assert report["n_ready"] == report["n_sequences"] == 3 and report["n_errors"] == 0
+        assert report["blockers"] == report["errors"] == []
+        assert not report["has_existing_rois"] and not report["can_skip_errors"]
+        assert [(item["code"], item["seq_id"]) for item in report["warnings"]] == [("repeat_shot", "PKI125_SEQ")]
+        assert report["channels"] == [{"quantity": "Radiant Efficiency", "unit": "[p/s/cm^2/sr] / [uW/cm^2]",
+                                       "excitation_nm": 745, "emission_nm": 800, "n_sequences": 3}]
+        output = Path(report["output_dir"])
+        assert output.parent == tmp_path / "results" and not output.parent.exists()
+
+        loaded = load_directory(address, live_batch, output)
+        previous = list(output.iterdir())
+        result = http_json(address, "/api/inspect-directory", {"path": str(output)})
+        assert result["kind"] == "result_dir" and result["compliant"] and result["has_existing_rois"]
+        assert result["output_dir"] == str(output) and result["assay"] == report["assay"]
+        assert result["n_sequences"] == result["n_ready"] == 3
+        redirected = http_json(address, "/api/inspect-directory", {
+            "path": str(output), "output_dir": str(tmp_path / "different output"),
+        })
+        assert not redirected["compliant"] and "沿用所在目录" in "".join(redirected["blockers"])
+        assert list(output.iterdir()) == previous
+
+        empty = tmp_path / "empty"
+        empty.mkdir()
+        for path, reason in [(empty, "sample_sheet.csv"), (tmp_path / "missing", "已存在的目录")]:
+            invalid = http_json(address, "/api/inspect-directory", {"path": str(path)})
+            assert invalid["kind"] == "invalid" and not invalid["compliant"]
+            assert reason in "".join(invalid["blockers"]) and invalid["output_dir"] is None
+        assert http_json(address, "/api/state") == loaded
+
+
+def test_directory_inspection_skips_failed_sequences_and_prevents_overwrite(live_batch, tmp_path, make_sequence):
+    incomplete = make_sequence(live_batch, name="PKI126_SEQ")
+    (incomplete / "photograph.TIF").unlink()
+    original = {path: path.read_bytes() for path in live_batch.rglob("*") if path.is_file()}
+    prior = tmp_path / "existing output"
+    prior.mkdir()
+    sentinel = prior / "important.txt"
+    sentinel.write_bytes(b"existing output")
+    target = tmp_path / "new output"
+    request_body = {"path": str(live_batch), "output_dir": str(target)}
+    with local_editor(tmp_path) as address:
+        state = http_json(address, "/api/state")
+        report = http_json(address, "/api/inspect-directory", request_body)
+        assert not report["compliant"] and report["can_skip_errors"]
+        assert (report["n_sequences"], report["n_ready"], report["n_errors"]) == (4, 3, 1)
+        failed, = report["errors"]
+        assert failed["seq_id"] == "PKI126_SEQ" and "Missing photograph.TIF" in failed["error"]
+        assert_api_error(address, "/api/load-directory", request_body, 400, "Missing photograph.TIF")
+        assert http_json(address, "/api/state") == state and not target.exists()
+
+        for destination, reason in ((prior, "拟输出路径已存在"), (live_batch / "nested", "outside the raw IVIS"),
+                                    (tmp_path, "outside the raw IVIS")):
+            body = {**request_body, "output_dir": str(destination), "skip_invalid": True}
+            blocked = http_json(address, "/api/inspect-directory", body)
+            assert not blocked["compliant"] and not blocked["can_skip_errors"]
+            assert reason in "".join(blocked["blockers"])
+            assert_api_error(address, "/api/load-directory", body, 400, reason)
+        assert sentinel.read_bytes() == b"existing output" and list(prior.iterdir()) == [sentinel]
+        assert http_json(address, "/api/state") == state
+
+        eligible = http_json(address, "/api/inspect-directory", {**request_body, "skip_invalid": True})
+        assert eligible["compliant"] and not target.exists()
+        loaded = load_directory(address, live_batch, target, skip_invalid=True)
+        assert loaded["session"]["skipped_seq_ids"] == ["PKI126_SEQ"]
+        ready_ids = [item["seq_id"] for item in loaded["sequences"]]
+        assert ready_ids == ["PKI123_SEQ", "PKI124_SEQ", "PKI125_SEQ"]
+        assert [item["seq_id"] for item in read_csv(target / "sample_sheet.csv")] == ready_ids
+        assert set(read_json(target / "rois.json")["sequences"]) == set(ready_ids)
+    assert original == {path: path.read_bytes() for path in live_batch.rglob("*") if path.is_file()}
+
+
+def test_load_directory_publishes_initial_files_before_switching_session(loaded_editor, tmp_path, make_sequence, monkeypatch):
+    address, before, first_output = loaded_editor
+    assert before["loaded"] and not before["has_saved"]
+    assert {file.name for file in first_output.iterdir()} == {"sample_sheet.csv", "打开ROI微调器.bat", "rois.json"}
+    assert_launcher(first_output)
+    samples = read_csv(first_output / "sample_sheet.csv")
+    assert [row["seq_id"] for row in samples] == [row["seq_id"] for row in before["sequences"]]
+    initial = read_json(first_output / "rois.json")
+    assert initial["assay"] == before["session"]["assay"]
+    assert {key: initial[key] for key in ("version", "sequences")} == before["rois"]
+    assert http_json(address, "/api/state") == before
+
+    second = tmp_path / "second acquisition"
+    make_sequence(second, name="PKI200_SEQ")
+    target = tmp_path / "second output"
+    previous_outputs = {path: path.read_bytes() for path in first_output.iterdir()}
+
+    def fail_launcher(directory, config):
+        assert (directory / "sample_sheet.csv").is_file()
+        raise OSError("cannot write launcher")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("ivisauto.pipeline._write_editor_launcher", fail_launcher)
+        assert_api_error(address, "/api/load-directory", {"path": str(second), "output_dir": str(target)},
+                         500, "cannot write launcher")
+    assert not target.exists()
+    assert http_json(address, "/api/state") == before
+    assert previous_outputs == {path: path.read_bytes() for path in first_output.iterdir()}
+
+    after = load_directory(address, second, target)
+    assert after["session"]["id"] != before["session"]["id"]
+    assert [seq["seq_id"] for seq in after["sequences"]] == ["PKI200_SEQ"]
+    assert after["session"]["output_dir"] == str(target)
+    assert (target / "sample_sheet.csv").is_file() and (target / "rois.json").is_file()
+    assert_launcher(target)
+    stale_headers = {"X-IVIS-Session": before["session"]["id"]}
+    assert_api_error(address, "/api/save", before["rois"], 409, "当前批次已切换", stale_headers)
+    assert http_json(address, "/api/state") == after
+
+
+def test_import_rois_accepts_json_and_living_image_copy_and_checks_ids(loaded_editor, tmp_path):
+    address, state, output = loaded_editor
+    seq_id = state["sequences"][0]["seq_id"]
+    http_json(address, "/api/save", state["rois"])
+    saved_path = output / "reviewed_rois.json"
+    previous_save = saved_path.read_bytes()
+    document = deepcopy(state["rois"])
+    geometry = {"x": 11, "y": 55, "width": 10, "height": 10}
+    document["sequences"][seq_id]["rois"][0].update(label="复核 JSON", shape="rect", geometry_px=geometry)
+    roi_file = tmp_path / "复核 ROI.json"
+    roi_file.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+    imported = http_json(address, "/api/import-rois", {"path": roi_file.name})
+    row = imported["rois"]["sequences"][seq_id]["rois"][0]
+    assert row["label"] == "复核 JSON" and row["geometry_px"] == geometry
+    assert imported["session"] == state["session"] and not imported["has_saved"]
+    assert not any(item["reviewed"] for item in imported["sequences"])
+    assert http_json(address, "/api/state") == imported
+    assert saved_path.read_bytes() == previous_save
+
+    native = Path(http_json(address, "/api/export-living-image", imported["rois"])["path"])
+    native_file, = (native / seq_id).rglob("AnalyzedClickInfo.txt")
+    reviewed = native_file.read_text(encoding="utf-8-sig").replace("Label=复核 JSON;", "Label=Living Image review;")
+    native_file.write_text(reviewed, encoding="utf-8-sig")
+    imported = http_json(address, "/api/import-rois", {"path": str(native)})
+    native_roi = imported["rois"]["sequences"][seq_id]["rois"][0]
+    assert native_roi["label"] == "Living Image review" and native_roi["shape"] == "rect"
+    assert native_roi["geometry_px"] == pytest.approx(geometry | {"angle_deg": 0})
+    assert imported["session"] == state["session"] and not imported["has_saved"]
+
+    document["sequences"]["wrong_SEQ"] = document["sequences"].pop(seq_id)
+    roi_file.write_text(json.dumps(document), encoding="utf-8")
+    assert_api_error(address, "/api/import-rois", {"path": str(roi_file)}, 400,
+                     f"Missing: {seq_id}. Extra: wrong_SEQ.")
+    assert_api_error(address, "/api/import-rois", {"path": str(native / seq_id)}, 400, "for PKI124_SEQ")
+    assert_api_error(address, "/api/import-rois", {"path": str(tmp_path / "missing.json")}, 400, "请选择已存在的 ROI JSON")
+    assert http_json(address, "/api/state") == imported
+    assert saved_path.read_bytes() == previous_save
+
+
+def test_quantify_all_and_export_xlsx_use_live_rois_and_save_exact_download(loaded_editor):
+    address, state, output = loaded_editor
+    seq_id = state["sequences"][0]["seq_id"]
+    baseline = http_json(address, "/api/quantify-all", state["rois"])
+    document = deepcopy(state["rois"])
+    rois = document["sequences"][seq_id]["rois"]
+    rois[0].update(label="实时改动", shape="rect", geometry_px={"x": 11, "y": 55, "width": 10, "height": 10})
+    report = http_json(address, "/api/quantify-all", document)
+    assert [row["seq_id"] for row in report["sequence_metadata"]] == [row["seq_id"] for row in state["sequences"]]
+    assert len(report["measurements"]) == 12
+    first = report["measurements"][0]
+    assert first["seq_id"] == seq_id and first["roi_id"] == rois[0]["id"] and first["label"] == "实时改动"
+    assert first["pixel_count"] == 100 and first["area_cm2"] == pytest.approx(100 * (13.2 / 96) ** 2)
+    assert first["total_re"] != baseline["measurements"][0]["total_re"]
+    assert first == http_json(address, "/api/quantify", {"seq_id": seq_id, "rois": rois})["measurements"][0]
+    assert [(row["timepoint"], row["n_animals"]) for row in report["group_summary"]] == [("2h", 3), ("6h", 3)]
+    assert report["organ_summary"] == []
+    assert [(row["seq_id"], row["code"]) for row in report["qa_notes"] if row["code"] == "repeat_shot"] == [
+        ("PKI125_SEQ", "repeat_shot"),
+    ]
+
+    path = output / "tables" / "roi_measurements_export.xlsx"
+    with request(address, "/api/export-xlsx", document) as response:
+        payload = response.read()
+        assert response.status == 200
+        assert response.headers["Content-Type"] == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        assert response.headers["Content-Disposition"] == 'attachment; filename="roi_measurements_export.xlsx"'
+        assert int(response.headers["Content-Length"]) == len(payload)
+        assert unquote(response.headers["X-Saved-Path"]) == str(path)
+    assert payload.startswith(b"PK") and path.read_bytes() == payload
+    workbook = load_workbook(BytesIO(payload), read_only=True)
+    try:
+        assert workbook.sheetnames == SHEETS
+        assert len(workbook_rows(workbook["Sequence_Metadata"])) == 3
+        live_row = workbook_rows(workbook["ROI_Measurements"])[0]
+        for key in ("seq_id", "roi_id", "label", "pixel_count"):
+            assert live_row[key] == first[key]
+        for key in ("area_cm2", "avg_re", "total_re", "bg_subtracted_total_re"):
+            assert live_row[key] == pytest.approx(first[key])
+        assert len(workbook_rows(workbook["Group_Timepoint_Summary"])) == 2
+        assert workbook_rows(workbook["Organ_Summary"]) == []
+        assert "repeat_shot" in {row["code"] for row in workbook_rows(workbook["QA_Notes"])}
+    finally:
+        workbook.close()
+
+    rois[0]["geometry_px"]["width"] = 5
+    with request(address, "/api/export-xlsx", document) as response:
+        assert response.read() == path.read_bytes()
+    workbook = load_workbook(path, read_only=True)
+    try:
+        assert workbook_rows(workbook["ROI_Measurements"])[0]["pixel_count"] == 50
+    finally:
+        workbook.close()
+    assert list(path.parent.iterdir()) == [path]
+    assert not (output / "reviewed_rois.json").exists()
+    assert http_json(address, "/api/state") == state
+
+
+def test_reset_sequence_returns_automatic_rois_without_overwriting_saved_review(loaded_editor):
+    address, state, output = loaded_editor
+    seq_id = state["sequences"][0]["seq_id"]
+    automatic = state["rois"]["sequences"][seq_id]["rois"]
+    document = deepcopy(state["rois"])
+    document["sequences"][seq_id]["rois"][0]["label"] = "手工调整"
+    http_json(address, "/api/save", document)
+    review = (output / "reviewed_rois.json").read_bytes()
+    saved = http_json(address, "/api/state")
+    assert http_json(address, "/api/reset-sequence", {"seq_id": seq_id}) == {"seq_id": seq_id, "rois": automatic}
+    assert_api_error(address, "/api/reset-sequence", {"seq_id": "unknown"}, 404, "Unknown sequence ID")
+    assert_api_error(address, "/api/reset-sequence", {}, 400, "seq_id must be a nonempty string")
+    assert (output / "reviewed_rois.json").read_bytes() == review
+    assert http_json(address, "/api/state") == saved
+
+
+def test_open_output_dir_only_opens_existing_directories_in_batch(loaded_editor, tmp_path, monkeypatch):
+    address, _, output = loaded_editor
+    opened = []
+    monkeypatch.setattr("ivisauto.web_editor.open_output_directory", opened.append)
+    tables = output / "tables"
+    tables.mkdir()
+    outside = tmp_path / "somewhere else"
+    outside.mkdir()
+
+    assert http_json(address, "/api/open-output-dir", {}) == {"path": str(output)}
+    assert http_json(address, "/api/open-output-dir", {"path": "tables"}) == {"path": str(tables)}
+    for path in ("../somewhere else", str(outside)):
+        assert_api_error(address, "/api/open-output-dir", {"path": path}, 400, "inside the current output directory")
+    for path in ("missing", "sample_sheet.csv"):
+        assert_api_error(address, "/api/open-output-dir", {"path": path}, 400, "output directory does not exist")
+    assert opened == [output, tables]
+
+
+class EditorHTML(HTMLParser):
+    def __init__(self, source):
+        super().__init__()
+        self.ids = []
+        self.scripts = []
+        self.script_parts = None
+        self.feed(source)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "id" in attrs:
+            self.ids.append(attrs["id"])
+        if tag == "script":
+            self.script_parts = []
+            self.scripts.append((attrs, self.script_parts))
+
+    def handle_data(self, data):
+        if self.script_parts is not None:
+            self.script_parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.script_parts = None
+
+
+@pytest.fixture
+def editor_html():
+    return (PROJECT / "src/ivisauto/_editor.html").read_text(encoding="utf-8")
+
+
+def test_editor_html_is_self_contained_and_keeps_controls(editor_html):
+    page = EditorHTML(editor_html)
+    assert page.scripts and page.script_parts is None
+    assert all("src" not in attributes for attributes, _ in page.scripts)
+    assert "\u00b7" not in editor_html
+    assert "ROI 复核" in editor_html and "导出 Living Image 复核副本" in editor_html
+    assert "<canvas" in editor_html and "pointermove" in editor_html
+    assert editor_html.rstrip().endswith("</body>\n</html>")
+    assert len(page.ids) == len(set(page.ids))
+    original_ids = """
+        previous sequence next sequenceCount channelMeta timepointMeta status statusText shortcutHelp exportLivingImage
+        save recompute shortcutPopover shortcutHeading stage canvas zoomOut zoomLevel zoomIn fitCanvas actualSize
+        toggleLabels copyCanvas imageTitle imageMeta dragHud guide guideText cancelPolygon legendTitle legendUnit scaleMode
+        gradient sliders slideMin slideMax vmin vmax autoScale colormap roiHeading roiCount copySidebar copyIcon roiList
+        roiRowActions propertiesHeading selectionKind remove noSelection properties label mouse_id group organ is_background
+        measurementHeading measurementLabel totalLabel totalValue totalUnit avgLabel avgValue avgUnit metrics sceneQc
+    """.split()
+    new_ids = """
+        emptyWorkspace emptyImport openImport importDialog dataTab roiTab directoryPath roiPath preset requestedOutput
+        browseData browseJSON browseROI inspectDirectory inspectionReport skipErrors loadDirectory importROIs
+        undo redo copyFrame syncFrame syncBatch resetSequence qaOnly exportMenuButton exportXlsx previewAll
+        previewDialog previewTable previewFilter previewExport openOutput openStatusOutput
+    """.split()
+    assert set(original_ids + new_ids) <= set(page.ids)
+
+
+@pytest.mark.skipif(which("node") is None, reason="Node.js is needed for the inline editor syntax check")
+def test_editor_inline_scripts_parse_with_node(editor_html):
+    for _, parts in EditorHTML(editor_html).scripts:
+        check = subprocess.run(["node", "--check", "-"], input="".join(parts).encode("utf-8"),
+                               capture_output=True, timeout=10)
+        assert check.returncode == 0, check.stderr.decode("utf-8", errors="replace")
+
+
 def assert_launcher(output):
     launcher = (output / "打开ROI微调器.bat").read_bytes().decode("utf-8")
     assert "chcp 65001\r\n" in launcher.replace(" >nul", "")
@@ -310,6 +695,36 @@ def test_root_launcher_dispatches_drag_and_latest_batch(tmp_path):
         )
         assert result.returncode == 0, result.stderr
         assert result.stdout.strip() == expected.encode("ascii")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows batch launcher")
+def test_root_launcher_starts_empty_or_prefills_a_dragged_raw_directory(tmp_path, make_sequence):
+    launcher = tmp_path / "启动ROI微调器.bat"
+    copyfile(PROJECT / launcher.name, launcher)
+    source = tmp_path / "src"
+    package = source / "ivisauto"
+    package.mkdir(parents=True)
+    copyfile(PROJECT / "src/ivisauto/_editor_launcher.bat", package / "_editor_launcher.bat")
+    # Keep both real batch scripts in the test and replace the browser-launching Python entry point.
+    (package / "__init__.py").touch()
+    (package / "__main__.py").write_text("import json, sys\nprint(json.dumps(sys.argv[1:]))\n", encoding="utf-8")
+    raw = tmp_path / "原始 acquisition"
+    make_sequence(raw)
+    env = {**os.environ, "IVISAUTO_PYTHON": sys.executable, "PYTHONPATH": str(source)}
+    for arguments, prefill in (([], None), ([str(raw)], raw)):
+        process = subprocess.run(
+            ["cmd.exe", "/d", "/c", launcher.name, *arguments], cwd=tmp_path, env=env,
+            capture_output=True, timeout=15, encoding="utf-8",
+        )
+        assert process.returncode == 0, process.stdout + process.stderr
+        invocation = json.loads(process.stdout)
+        assert invocation[0] == "edit-rois"
+        options = {key: Path(value).resolve() for key, value in zip(invocation[1::2], invocation[2::2], strict=True)}
+        expected = {"--workspace-root": tmp_path}
+        if prefill is not None:
+            expected["--initial-path"] = prefill
+        assert options == expected
+    assert not (tmp_path / "results").exists()
 
 
 @pytest.mark.parametrize(
