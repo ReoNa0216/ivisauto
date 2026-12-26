@@ -15,7 +15,7 @@
    cd ivisauto
    ```
 
-2. **一键安装引擎与 AI Skill**（在准备使用的 Python / Conda 环境中运行）：
+2. **一键安装引擎与两套 AI Skill**（在准备使用的 Python / Conda 环境中运行）：
 
    **Windows PowerShell**
 
@@ -29,10 +29,15 @@
    sh scripts/install_skill.sh
    ```
 
-   脚本会自动完成两件事：以可编辑模式安装 `ivisauto` 及其依赖（`numpy`、`scipy`、`Pillow`、`matplotlib`、`openpyxl`、`PyYAML`），并将 `skill/` 复制为 `live-image-analysis` 技能（自动探测 `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills`、`~/my-skills-library`，若均不存在则安装到 `~/.agents/skills`）。
+   脚本以可编辑模式安装 `ivisauto` 及其 Python 依赖，并同步两套互补的 AI Skill。
+
+   - [`live-image-analysis`](skill/SKILL.md) 负责基础引擎与工作台操作，从目录检查、ROI 微调到定量重算。
+   - [`ivis-batch-sop`](skills/ivis-batch-sop/SKILL.md) 在此基础上组织多时间点活体与终末离体批次，覆盖 Prism 11、Illustrator（AI）可编辑组图与中文 HTML + PDF 溯源报告。Prism、Illustrator 及其自动化工具需另备。
+
+   两套技能会安装到所有已存在的 `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills`、`~/my-skills-library` 和 `~/.gemini/config/skills` 目录。若均不存在，默认创建 `~/.agents/skills`。
 
    **常用可选参数**：
-   - 指定特定 Python / Conda 解释器（Windows）：`.\scripts\install_skill.ps1 -Python "C:\...\envs\你的环境\python.exe"`
+   - 指定 Python / Conda 解释器（Windows）：`.\scripts\install_skill.ps1 -Python "<python_path>"`
    - 自定义技能安装目录：`-TargetDir "<目录>"`（PowerShell）或 `--target-dir "<目录>"`（macOS / Linux）
    - 仅同步技能、跳过 `pip` 安装：`-NoPip` 或 `--no-pip`
 
@@ -141,7 +146,8 @@ python -m ivisauto run-from-rois --sample-sheet results/auto/sample_sheet.csv --
 
 - `src/ivisauto/`：IVIS 采集读取、物理定标、自动提议与 ROI 定量、报表绘图、Living Image 适配器与本地工作台。
 - `configs/presets/`：三种开箱即用的 YAML 分析预设。
-- `skill/`：面向 AI Agent 的 `live-image-analysis` 技能与核查手册。
+- `skill/`：`live-image-analysis` 基础引擎、工作台交互与核查手册。
+- `skills/ivis-batch-sop/`：`ivis-batch-sop` 多时间点与离体批次 SOP，含 Prism 11、AI 组图和中文溯源报告验收规范。
 - `scripts/`：Windows PowerShell 与 macOS/Linux 一键安装脚本。
 - `tests/`：CLI、HTTP 工作台接口、定标、Living Image 双向读写与安装脚本回归测试。
 - `启动ROI微调器.bat`：Windows 双击 / 拖拽启动工作台入口。

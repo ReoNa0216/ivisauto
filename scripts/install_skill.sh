@@ -27,21 +27,27 @@ if [ "$no_pip" = false ]; then
 fi
 
 install_skill() {
-    destination=$1/live-image-analysis
+    destination=$1/$2
     mkdir -p "$destination"
-    cp -R "$repo/skill/." "$destination/"
-    printf 'Installed live-image-analysis in %s\n' "$destination"
+    cp -R "$repo/$3/." "$destination/"
+    printf 'Installed %s in %s\n' "$2" "$destination"
+}
+
+install_skills() {
+    install_skill "$1" live-image-analysis skill
+    install_skill "$1" ivis-batch-sop skills/ivis-batch-sop
 }
 
 if [ -n "$target" ]; then
-    install_skill "$target"
+    install_skills "$target"
 else
     found=false
-    for directory in "$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/my-skills-library"; do
+    for directory in "$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.codex/skills" \
+                     "$HOME/my-skills-library" "$HOME/.gemini/config/skills"; do
         if [ -d "$directory" ]; then
-            install_skill "$directory"
+            install_skills "$directory"
             found=true
         fi
     done
-    if [ "$found" = false ]; then install_skill "$HOME/.agents/skills"; fi
+    if [ "$found" = false ]; then install_skills "$HOME/.agents/skills"; fi
 fi
