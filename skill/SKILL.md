@@ -9,7 +9,7 @@ description: >-
 
 # IVIS 活体成像分析
 
-在原始数据目录外建立结果目录，原始采集保持只读。先在当前 Python 或 Conda 环境检查 CLI。推荐从仓库根目录运行 `pip install -e .`，安装后可从任意目录调用。
+在原始数据及其 `DATA` 目录树外建立结果目录，原始采集保持只读。多时间点、离体批次的选帧、组图与溯源报告可配合 `ivis-batch-sop`。推荐从仓库根目录运行 `pip install -e .`，在当前 Python 或 Conda 环境检查 CLI。
 
 ```powershell
 python -m ivisauto list-assays
@@ -41,29 +41,47 @@ python -m ivisauto preview --sample-sheet <check>/sample_sheet.csv --preset <pre
 
 ## 2. 批量出图出表
 
+**分开审计与分析用表。** 先把检查所得的全部序列另存为 `<check>/sample_sheet_full_audit.csv`，逐条注明入选、淘汰、重复拍及原因。活跃表 `<check>/sample_sheet.csv` 只保留确认入选的主条件序列。`run-auto`、`edit-rois` 和 `run-from-rois` 始终使用同一份活跃表，避免淘汰帧进入人工复核。若选用 `R2` 替代原拍，确认入选行的 `is_repeat=false`，否则组汇总会排除它。
+
 ```powershell
 python -m ivisauto run-auto --sample-sheet <check>/sample_sheet.csv --preset <preset> --output-dir <run>
 ```
 
 按 `reporting_audit.json` 中的 QA 记录检查 `figures/qa/` 和同通道拼图。核对 `QA_Notes` 中的重复拍、饱和、空 ROI、无效参考和摆位不匹配。区分整图饱和和 ROI 内饱和。翻到原图核对像素是否落在取值边界内。
 
-活体预设在同一帧给各鼠提议等大的椭圆，并排除顶部麻醉架。若需逐只估计大小，在自定义配置中设置 `segmentation.uniform_roi_size: false`。设置 `segmentation.include_background_roi: false` 可关闭自动背景 ROI，无背景时扣背景列留空。
+**紧凑包络等大 ROI。** 对照白光与信号，完整包住目标，尽量少带黑底或纸边，避免背景稀释。荧光定量以 `Bg-Sub Total RE` 为主、`Avg RE` 为辅。
+
+- 活体预设自动提议同帧等大椭圆。跨帧、跨时间点再统一躯干椭圆的物理半轴，平移中心避开顶部麻醉架与尾根热点。需逐只估计初始大小时可设 `segmentation.uniform_roi_size: false`。
+- 离体按单鼠、跨组平板分别处理，每个模块内同一器官跨帧等大，不跨脏器强行等大。
+- 每个模块的背景框保持统一紧凑方形，独立于目标 ROI 调整，避开组织、血迹和反光。设 `segmentation.include_background_roi: false` 可关闭自动背景框，无有效背景时扣背景列留空。
 
 ## 3. 网页复核
 
-双击预览或批处理输出目录中的 **打开ROI微调器.bat**。也可把结果目录拖到仓库根目录的 **启动ROI微调器.bat** 上，或直接双击根目录脚本打开最近的批次。通过终端启动时可传 `--no-browser` 关闭自动弹窗，edit-rois 仍启动本地服务，可手动打开终端显示的地址。
+双击输出目录中的 **打开ROI微调器.bat** 继续上次复核。根目录的 **启动ROI微调器.bat** 可接收拖入的原始目录或结果目录，双击时打开最近批次，没有历史批次时启动空工作台。终端运行 `python -m ivisauto edit-rois` 也可空启动，加 `--no-browser` 后手动打开终端显示的地址。
+
+顶栏 **导入 → 导入数据目录** 可选择或粘贴路径。检查合规体检中的预设、缺件、定标、QC 和输出位置。有可用帧且允许跳过时，勾选 **跳过异常序列** 排除损坏序列，并在审计表中记录。已筛选的批次用下方命令直接载入，避免重新扫描原始目录。
 
 ```powershell
 python -m ivisauto edit-rois --sample-sheet <check>/sample_sheet.csv --preset <preset> --output-dir <run>
 ```
 
-逐序列查看白光与叠加边界，修正鼠号、组别、脏器和背景标记。查看即时面积、总量、均值、标准差、最小值、最大值、扣背景结果和 `SBR`。调整同通道共享色标后点击 **保存复核**。单独复核预览子集时，配套使用预览目录中的样本表和 `rois.json`。
+1. 对照白光和叠加图修正鼠号、组别、脏器与背景标记。序列栏只给实际改过 ROI 的序列标 **已修改**，整批保存不会标记其余序列。**恢复自动框选** 重置当前图，支持 50 步 `Ctrl+Z` 撤销与 `Ctrl+Y` 重做。
+2. 选好基准 ROI，在右侧 **统一尺寸** 点 **本图同类等大** 或 **全批同类等大**。中心不变，跨 FOV 按物理面积（`cm²`）自动换算。**同类只看形状和背景标记**，混合脏器图要逐器官核对和调整，勿对不同器官的同形框一键同步。
+3. 从右侧 **实时定量 → 全表预览** 筛选「仅样本」或「缺标签或异常」，点击 ROI 行跳回原图，核对面积、均值、总量、扣背景结果与 `SBR`。调整同通道色标后点 **保存**（`Ctrl+S`）。单独复核预览子集时使用预览目录配套的样本表和 `rois.json`。
 
-使用 **导出 Living Image 副本** 把当前椭圆、矩形和色标写入 `<run>/living_image_copy/`。批量运行也可传 `run-auto --export-living-image`。在 Living Image 打开序列副本并保存边界，再把下方命令中的 `--rois` 改为复核副本目录，即可重新出图出表。多边形使用 JSON 工作流复算。再次导出会刷新副本目录，已在 Living Image 中复核的副本可移出该目录留存。
+顶栏 **导出** 有三项。有未保存修改时，工作台会先保存 `reviewed_rois.json`，确保导出与落盘一致。
+
+| 菜单 | 结果 |
+| --- | --- |
+| **导出 Excel (.xlsx)** | 一键下载含序列元数据、ROI 数值、分组时间点、脏器汇总、QA 记录的 5 工作表文件，同时留存 `<run>/tables/roi_measurements_export.xlsx` |
+| **生成组图与终版报表** | 按审定 ROI 重算，输出到 `<run>/reviewed_run/` |
+| **导出 Living Image 复核副本** | 将椭圆、矩形和色标写入 `<run>/living_image_copy/`，批处理也可用 `run-auto --export-living-image` |
+
+在 Living Image 保存副本后，可用 **导入 → 导入 ROI 到当前批次** 继续复核，或把下方的 `--rois` 改为副本目录。再次导出前移出已复核的副本留存。多边形使用 JSON 复算。
 
 ## 4. 重算和验收
 
-点击 **重算终版** 生成 `reviewed_run/`。也可以指定同一份复核文件在终端重算。
+也可指定同一份复核文件在终端重算。
 
 ```powershell
 python -m ivisauto run-from-rois --sample-sheet <check>/sample_sheet.csv --preset <preset> --rois <run>/reviewed_rois.json --output-dir <reviewed_run>
